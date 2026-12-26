@@ -9,7 +9,7 @@ things are. What the island holds is in [island.md](island.md).
   Apple silicon only, ad-hoc signed, no Godot needed). The menu bar has *About Tropical Island* and under it
   *Licenses* (the notices of Godot and its parts), *Help › Manual* (the PDF field guide, which lies
   inside the app) and *Help › Keyboard Shortcuts*. Rebuild it with `zsh tools/build_app.sh`.
-- **Release**: `build/Tropical-Island-1.0-macos-arm64.dmg`, a disk image with the app, a link to the
+- **Release**: `build/Tropical-Island-1.1-macos-arm64.dmg`, a disk image with the app, a link to the
   Applications folder and the manual: open it, drag the app onto Applications. Rebuild it with
   `zsh tools/build_dmg.sh` (after the app or the manual has changed; it needs a Python with
   `pillow` and `ds_store`, and takes the manual's environment if there is one:
@@ -22,7 +22,7 @@ things are. What the island holds is in [island.md](island.md).
 ## Manual
 
 `manual/Tropical Island - Manual.pdf` (28 pages, A4): how to play, a map of the island, the
-day, moon, tide, rain and the glowing sea, and a field guide to the 91 plants and animals
+day, moon, tide, rain and the glowing sea, and a field guide to the 94 plants and animals
 with a picture of each (all taken in the game) and a box to tick. Its words are in
 `manual/content.py`, its pictures in `manual/images/` (cut by `prep_images.py` from the
 screenshots in `manual/sources/`); rebuild it with `python build_manual.py` in `manual/`
@@ -52,7 +52,10 @@ under the species come from `manual/content.py`: run it again when the manual ch
   (`tools/island.py`, `tools/assets2–7.py`); the .blend itself was never modified. The final shape
   of the island and the grotto come from two plain Python scripts (`tools/terrain2.py`,
   `tools/grotto2.py`).
-- Textures and the icon: Z Image Turbo (Apache 2.0); sounds: Stable Audio 3 Medium (Stability AI
+- Textures and the icon: Z Image Turbo (Apache 2.0); the surface maps of granite, bark and forest
+  floor: Comfy Tatami (Apache 2.0, as are Marigold V2 and Qwen-Image-Edit-2509, which it builds on;
+  `tools/pbr.py` turns its maps into the game's); the star catalog: d3-celestial (BSD 3-Clause,
+  `tools/stars.py`); sounds: Stable Audio 3 Medium (Stability AI
   Community License: outputs belong to who made them; free for non-commercial use, commercial
   use needs registering with Stability).
 - The engine is under the MIT license, the `godot_ai` editor addon too (`addons/godot_ai/LICENSE`).
@@ -62,13 +65,13 @@ under the species come from `manual/content.py`: run it again when the manual ch
   Nunito Sans (The Nunito Sans Project Authors) and PT Serif (ParaType), both under the SIL Open
   Font License 1.1: the files are in `manual/fonts/` as their makers publish them, each with its
   license text.
-- Engine: Godot 4.7.2 (Forward+, Jolt physics). Idea and direction by Hanno Teeling.
+- Engine: Godot 4.7.2 (Forward+, Jolt physics). Idea and direction by Tarzno.
   Concept extension and initial implementation by Claude Opus 5.5. Further substantial
   extension and refinement by Claude Fable 5.2.
 
 ## License
 
-Tropical Island © 2026 Hanno Teeling is licensed under
+Tropical Island © 2026 Tarzno is licensed under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (see [`LICENSE`](../LICENSE)): you are
 welcome to copy, fork and change it, as long as you give credit, do not use it commercially, and
 pass on what you make of it under the same license. The Godot AI addon in `addons/godot_ai` keeps
@@ -86,7 +89,7 @@ its MIT license; Godot Engine and its parts, which a built app contains, keep th
 - `dmg/`: the picture behind the icons of the release's disk image, the script that draws it
   (`make_background.py`, which also holds the window's layout) and the one that writes that layout
   into the image (`fix_layout.py`).
-- `docs/`: this file, the island in words, and the README's pictures.
+- `docs/`: this file, the island in words, the release notes, and the README's pictures.
 - Not in the public repository: the working notes (`HANDOFF.md`), the ComfyUI workflows
   (`comfyui_workflows/`) and the work sheets of screenshots (`screenshots/`). Some comments in
   the code refer to them.

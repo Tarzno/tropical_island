@@ -17,14 +17,14 @@ IL = "main.get_node('IslandLife')"
 def N(name): return IL + ".get_node('%s')" % name
 def V(x, y, z): return "Vector3(%s, %s, %s)" % (x, y, z)
 
-def build(batch, specs, warmup=750, pre=None, res="1500x1000"):
+def build(batch, specs, warmup=750, pre=None, res="1500x1000", pos=None):
     out = os.path.join(S, "shots", batch); os.makedirs(out, exist_ok=True)
     jobs = [{"kind": "expr", "frames": 5, "exprs": ["add_tool('res://tools/manual_shots.gd', 'MS')"]},
             {"kind": "expr", "frames": 5, "exprs": [MS + ".set('out_dir', '%s')" % out] + (pre or [])}]
     for sp in specs:
         if "jobs" in sp:
             jobs += sp["jobs"]; continue
-        if "tod" in sp: jobs.append({"kind": "tod", "preset": sp["tod"], "frames": 30})
+        if sp.get("tod") is not None: jobs.append({"kind": "tod", "preset": sp["tod"], "frames": 30})
         if "clock" in sp: jobs.append({"kind": "clock", "hour": sp["clock"], "frames": 30})
         if sp.get("setup"):
             jobs.append({"kind": "expr", "frames": sp.get("setup_wait", 20), "exprs": sp["setup"]})
@@ -41,7 +41,7 @@ def build(batch, specs, warmup=750, pre=None, res="1500x1000"):
     jf = os.path.join(S, batch + ".json")
     json.dump({"out": out, "warmup": warmup, "jobs": jobs}, open(jf, "w"))
     log = os.path.join(S, batch + ".log")
-    cmd = ["/Applications/Godot.app/Contents/MacOS/Godot", "--path", PROJ, "--resolution", res, "--script", "tools/shot.gd", "--", jf]
+    cmd = ["/Applications/Godot.app/Contents/MacOS/Godot", "--path", PROJ, "--resolution", res] + (["--position", pos] if pos else []) + ["--script", "tools/shot.gd", "--", jf]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=1500)
     bad = ("leaked", "RID", "Leaked", "at: ", "still in use", "Pages in use", "never freed", "~Dependency", "ShaderRD")
     lines = [l for l in (r.stdout + r.stderr).splitlines() if not any(b in l for b in bad)]

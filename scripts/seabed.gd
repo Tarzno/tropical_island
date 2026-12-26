@@ -664,6 +664,7 @@ func boat_at(x: float, z: float) -> bool:
 ## the top of what stands there, falling away over `skirt` meters beyond its edge, so that
 ## one glides up and over rather than being stopped.
 func top_at(p: Vector2, skirt := 1.0, rocks := true) -> float:
+	skirt = maxf(skirt, 0.001)          # (0 gave 0 / 0 over a coral, and with it no height at all)
 	var best: float = _ls.ground(p.x, p.y)
 	var c := Vector2i(int(floorf(p.x / TOP_CELL)), int(floorf(p.y / TOP_CELL)))
 	var with_rocks := rocks and rocks_solid
@@ -996,7 +997,7 @@ func _build_cell(corner: Vector2) -> void:
 			_add(_far_meshes[k], _coral_mat, far[k][0], far[k][1], center, NEAR, FAR)
 	urch = _keep_wet(urch)
 	if not urch.is_empty():
-		_add(_urchin_mesh, _urchin_mat, urch, [], center, 0.0, 45.0)
+		_add_urchins(urch, center)
 		urchins += urch.size()
 
 
@@ -1313,7 +1314,7 @@ func _move_dry_urchins() -> void:
 		var xfs: Array = per_cell[key]
 		var center := Vector3(key.x + CELL * 0.5, 0, key.y + CELL * 0.5)
 		center.y = _ls.ground(center.x, center.z)
-		_add(_urchin_mesh, _urchin_mat, xfs, [], center, 0.0, 45.0)
+		_add_urchins(xfs, center)
 		urchins += xfs.size()
 
 
@@ -1400,7 +1401,7 @@ func _rock_urchins() -> void:
 			continue
 		var center := Vector3(key.x + CELL * 0.5, 0, key.y + CELL * 0.5)
 		center.y = _ls.ground(center.x, center.z)
-		_add(_urchin_mesh, _urchin_mat, xfs, [], center, 0.0, 45.0)
+		_add_urchins(xfs, center)
 		urchins += xfs.size()
 	_rock_urchins_done = true
 	# (if the garden has begun, everything else has its place: these may be set down now)
@@ -1408,7 +1409,59 @@ func _rock_urchins() -> void:
 		_move_dry_urchins()
 
 
-func _add(mesh: Mesh, mat: Material, xfs: Array, cols: Array, center: Vector3, from: float, to: float) -> void:
+## The urchins one by one, for whoever eats them (urchin_hunt.gd): xf (its place), mm and i
+## (the MultiMesh it is drawn in), inv, gone (taken out of it), in buckets of 2 m.
+var _urchin_index := {}
+const URCHIN_BUCKET := 2.0
+
+
+func _add_urchins(xfs: Array, center: Vector3) -> void:
+	var mm := _add(_urchin_mesh, _urchin_mat, xfs, [], center, 0.0, 45.0)
+	for i in xfs.size():
+		var xf: Transform3D = xfs[i]
+		var key := Vector2i(floori(xf.origin.x / URCHIN_BUCKET), floori(xf.origin.z / URCHIN_BUCKET))
+		if not _urchin_index.has(key):
+			_urchin_index[key] = []
+		(_urchin_index[key] as Array).append({"xf": xf, "mm": mm, "i": i, "inv": Transform3D(Basis(), -center), "gone": false})
+
+
+## A few more, set down by urchin_hunt.gd when everything else has its place.
+func add_urchins(xfs: Array, center: Vector3) -> void:
+	_add_urchins(xfs, center)
+	urchins += xfs.size()
+
+
+func urchins_near(p: Vector2, r: float) -> Array:
+	var out: Array = []
+	for ix in range(floori((p.x - r) / URCHIN_BUCKET), floori((p.x + r) / URCHIN_BUCKET) + 1):
+		for iz in range(floori((p.y - r) / URCHIN_BUCKET), floori((p.y + r) / URCHIN_BUCKET) + 1):
+			for u: Dictionary in _urchin_index.get(Vector2i(ix, iz), []):
+				var o := (u["xf"] as Transform3D).origin
+				if Vector2(o.x - p.x, o.z - p.y).length() < r:
+					out.append(u)
+	return out
+
+
+func hide_urchin(u: Dictionary) -> void:
+	u["gone"] = true
+	var xf: Transform3D = u["xf"]
+	(u["mm"] as MultiMesh).set_instance_transform(int(u["i"]), (u["inv"] as Transform3D) * Transform3D(xf.basis.scaled(Vector3.ONE * 0.0001), xf.origin))
+
+
+func show_urchin(u: Dictionary) -> void:
+	u["gone"] = false
+	(u["mm"] as MultiMesh).set_instance_transform(int(u["i"]), (u["inv"] as Transform3D) * (u["xf"] as Transform3D))
+
+
+## The urchin's material for one that is drawn by itself: `who` gives its spines the turn they
+## had in the MultiMesh, `broken` (0 .. 1) is the share of them that is bitten off to a stump.
+func loose_urchin_material() -> ShaderMaterial:
+	return _shader_mat(URCHIN_SHADER.replace("float(INSTANCE_ID)", "who")
+		.replace("void vertex() {", "instance uniform float who = 0.0;\ninstance uniform float broken = 0.0;\nvoid vertex() {")
+		.replace("void fragment() {", "void fragment() {\n\tif (UV.x >= 0.0 && UV.x < broken && UV.y > 0.2) discard;"))
+
+
+func _add(mesh: Mesh, mat: Material, xfs: Array, cols: Array, center: Vector3, from: float, to: float) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = not cols.is_empty()
@@ -1429,6 +1482,7 @@ func _add(mesh: Mesh, mat: Material, xfs: Array, cols: Array, center: Vector3, f
 	mi.visibility_range_end = to
 	mi.position = center
 	add_child(mi)
+	return mm
 
 
 # ------------------------------------------------------------------ meshes

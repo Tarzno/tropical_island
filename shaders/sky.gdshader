@@ -34,12 +34,18 @@ uniform float moon_vis : hint_range(0.0, 1.0) = 0.0;
 // the disc (x to the right, y up, as seen in the sky): scripts/daycycle.gd sets both
 uniform float moon_day = 0.0;       // the moon by day: pale against the blue while it is up (0: not shown)
 uniform float moon_phase = 0.5;
-// the turn of the sky: the stars and the Milky Way go around with the hours (daycycle.gd)
+// from a direction in the island's sky to the same among the stars (daycycle.gd: by hour and date)
 uniform mat3 star_rot = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0));
 uniform vec2 moon_lit = vec2(1.0, 0.0);
 uniform float star_brightness = 1.0;
-uniform vec3 galactic_normal = vec3(0.52, 0.18, -0.83);
-uniform vec3 galactic_center = vec3(0.62, 0.5, 0.6);
+// (both among the stars: x toward the March equinox, z the sky's north pole)
+uniform vec3 galactic_normal = vec3(-0.868, -0.198, 0.456);
+uniform vec3 galactic_center = vec3(-0.055, -0.873, -0.484);
+uniform sampler2D star_map : filter_nearest, repeat_disable;
+uniform vec4 planets[5];           // where they stand in the island's sky; w: how bright
+uniform vec3 planet_colors[5];
+uniform float moonlight = 0.0;     // 1: a full moon high up
+uniform float moon_size = 0.0125;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -70,32 +76,64 @@ float fbm(vec2 p, int oct) {
 	return v;
 }
 
-vec3 hash33(vec3 p) {
-	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 33.33);
-	return fract((p.xxy + p.yxx) * p.zyx);
+// The stars are the real ones: scripts/star_map.gd lays the catalog out in the cells of a cube
+// (each cell of a face lists the stars that shine into it), so a pixel asks six of them.
+const int STAR_GRID = 64;
+const int STAR_DEPTH = 6;
+
+vec3 cube_dir(int f, vec2 p) {
+	float s = (f & 1) == 0 ? 1.0 : -1.0;
+	vec3 d = f < 2 ? vec3(s, p.x, p.y) : (f < 4 ? vec3(p.x, s, p.y) : vec3(p.x, p.y, s));
+	return normalize(d);
 }
 
-// one layer of point stars on a 3D grid; density in [0,1]
-vec3 star_layer(vec3 dir, float scale, float density, float px) {
-	vec3 p = dir * scale;
-	vec3 cell = floor(p);
-	vec3 f = fract(p);
-	vec3 h = hash33(cell);
-	vec3 h2 = hash33(cell + 17.3);
-	if (h2.x > density) return vec3(0.0);
-	vec3 o = 0.2 + 0.6 * h;
-	float d = length(f - o) / scale;            // ~ angular distance in radians
-	float mag = pow(h2.y, 9.0) * 14.0 + pow(h2.z, 3.0) * 0.6;
-	float core = exp(-d * d / (px * px * 0.9));
-	// color temperature: most white, some blue, some orange
-	vec3 c = mix(vec3(1.0, 0.82, 0.62), vec3(0.72, 0.82, 1.0), h.z);
-	c = mix(vec3(1.0), c, 0.6);
-	float tw = 0.78 + 0.22 * sin(TIME * (2.0 + 6.0 * h.x) + h.y * 60.0);
-	return c * mag * core * tw;
+// the color of a star by its color index: blue-white (-0.3) over white (0.3) to orange (1.6)
+vec3 star_color(float bv) {
+	vec3 c = mix(vec3(0.66, 0.78, 1.0), vec3(1.0, 0.98, 0.95), smoothstep(-0.25, 0.45, bv));
+	return mix(c, vec3(1.0, 0.70, 0.42), smoothstep(0.45, 1.75, bv));
 }
 
-vec3 night_sky(vec3 dir, bool cube) {
+vec3 stars(vec3 dir, float low) {
+	vec3 a = abs(dir);
+	int f;
+	vec2 p;
+	if (a.x >= a.y && a.x >= a.z) {
+		f = dir.x > 0.0 ? 0 : 1;
+		p = dir.yz / a.x;
+	} else if (a.y >= a.z) {
+		f = dir.y > 0.0 ? 2 : 3;
+		p = dir.xz / a.y;
+	} else {
+		f = dir.z > 0.0 ? 4 : 5;
+		p = dir.xy / a.z;
+	}
+	ivec2 c = clamp(ivec2((p * 0.5 + 0.5) * float(STAR_GRID)), ivec2(0), ivec2(STAR_GRID - 1));
+	vec3 sum = vec3(0.0);
+	for (int k = 0; k < STAR_DEPTH; k++) {
+		vec4 s = texelFetch(star_map, ivec2(c.x * STAR_DEPTH + k, f * STAR_GRID + c.y), 0);
+		if (s.z <= 0.0) break;
+		float d = length(dir - cube_dir(f, s.xy));
+		// a bright star looks a little larger, with a faint glow around it
+		float px = 0.00072 + 0.00036 * log2(1.0 + s.z);
+		float core = exp(-d * d / (px * px * 0.9)) + 0.004 * exp(-d / (px * 1.2)) * step(3.0, s.z);
+		// they twinkle, more so near the horizon
+		float seed = fract(s.x * 91.7 + s.y * 47.3);
+		float tw = 1.0 - (0.13 + 0.3 * low) * (0.5 + 0.5 * sin(TIME * (2.5 + 6.0 * seed) + seed * 60.0));
+		float faint = mix(1.0, smoothstep(0.25, 1.4, s.z), moonlight * 0.75);
+		sum += star_color(s.w) * s.z * core * tw * faint;
+	}
+	return sum;
+}
+
+// a soft patch of light at right ascension and declination (degrees), `r` wide
+float patch_at(vec3 dir, float ra, float dec, float r) {
+	float a = radians(ra);
+	float b = radians(dec);
+	float d = length(dir - vec3(cos(b) * cos(a), cos(b) * sin(a), sin(b))) / radians(r);
+	return exp(-d * d);
+}
+
+vec3 night_sky(vec3 dir, bool cube, float low) {
 	vec3 n = normalize(galactic_normal);
 	float g = dot(dir, n);
 	vec3 gc = normalize(galactic_center - n * dot(galactic_center, n));
@@ -109,18 +147,33 @@ vec3 night_sky(vec3 dir, bool cube) {
 	float clouds = fbm(gp + 11.0, 5);
 	float grain = fbm(gp * 4.3 + 4.0, 3);
 	float lane = fbm(vec2(u * 9.0, g * 30.0) + 2.0, 5);
+	// (opposite the middle, where u jumps from half a turn to minus half a turn, the two
+	// ends are blended: there was a seam)
+	float ends = 0.5 * smoothstep(2.3, 3.14159, abs(u));
+	if (ends > 0.0) {
+		float u2 = u - sign(u) * 6.283185;
+		vec2 gp2 = vec2(u2 * 16.0, g * 22.0);
+		clouds = mix(clouds, fbm(gp2 + 11.0, 5), ends);
+		grain = mix(grain, fbm(gp2 * 4.3 + 4.0, 3), ends);
+		lane = mix(lane, fbm(vec2(u2 * 9.0, g * 30.0) + 2.0, 5), ends);
+	}
 	float dust = smoothstep(0.48, 0.7, lane) * exp(-g * g / 0.006);
+	// the Great Rift: dark clouds that split the band from the Swan down to the Centaur
+	float rift = exp(-pow((g - 0.02 - 0.05 * smoothstep(0.0, 0.9, u) + (lane - 0.5) * 0.14) / 0.045, 2.0)) * smoothstep(-0.7, -0.1, u) * (1.0 - smoothstep(1.1, 1.5, u));
+	dust = max(dust, rift * 0.85);
 	float mw = band * (0.25 + 1.1 * clouds * clouds * clouds * 2.0 + 0.25 * grain) + core * (1.2 + 1.5 * clouds);
 	mw *= 1.0 - dust * 0.9;
 	vec3 mw_col = mix(vec3(0.62, 0.68, 0.85), vec3(1.0, 0.88, 0.72), clamp(core * 1.2, 0.0, 1.0));
 	vec3 col = mw_col * mw * 0.013;
+	// the Coalsack, a dark cloud beside the Southern Cross
+	col *= 1.0 - 0.8 * patch_at(dir, 189.0, -62.8, 3.0);
+	// the two Magellanic Clouds, low in the south
+	float lmc = patch_at(dir, 80.9, -69.3, 2.9) + 0.6 * patch_at(dir, 82.5, -69.0, 1.3);
+	float smc = patch_at(dir, 13.2, -72.8, 1.5);
+	col += vec3(0.75, 0.82, 1.0) * (lmc * 0.011 + smc * 0.009) * (0.65 + 0.7 * fbm(dir.xy * 60.0, 3));
+	col *= 1.0 - 0.8 * moonlight;
 	if (!cube) {
-		float px = 0.0011;
-		float dens = 0.35 + 0.65 * band;
-		col += star_layer(dir, 150.0, 0.018, px) * 1.6;
-		col += star_layer(dir, 300.0, 0.010 * dens, px) * 0.9;
-		col += star_layer(dir, 520.0, 0.006 * dens, px) * 0.6;
-		col += star_layer(dir, 800.0, 0.008 * band, px) * 0.4;
+		col += stars(dir, low);
 	}
 	return col * star_brightness;
 }
@@ -142,20 +195,33 @@ void sky() {
 	float sd = dot(dir, sun_dir);
 	vec3 sun_col = LIGHT0_COLOR * LIGHT0_ENERGY;
 	float mie = pow(max(sd, 0.0), 8.0) * sun_glow + pow(max(sd, 0.0), 120.0) * 0.6;
+	// (at night only as far as it is a moon that shines: the stars' light, which comes from no one
+	// place, left a pale patch in the sky where its lamp stands)
+	mie *= mix(1.0, moonlight, night);
 	col += sun_col * mie * 0.25 * (1.0 - overcast * 0.85);
 	// horizon haze brightening toward sun
 	col += horizon_color * 0.15 * pow(max(sd, 0.0), 2.0) * (1.0 - h);
 
 	// --- stars, Milky Way and the moon ---
 	if ((night > 0.0 || moon_day > 0.0) && y > -0.05) {
-		float ext = smoothstep(-0.02, 0.25, y);   // atmospheric extinction near the horizon
+		float ext = smoothstep(-0.02, 0.17, y);   // atmospheric extinction near the horizon
 		if (night > 0.0) {
-			col += night_sky(star_rot * dir, AT_CUBEMAP_PASS) * night * ext;
+			col += night_sky(star_rot * dir, AT_CUBEMAP_PASS, 1.0 - smoothstep(0.05, 0.5, y)) * night * ext;
+			// the planets: steady, where the stars twinkle
+			if (!AT_CUBEMAP_PASS) {
+				for (int k = 0; k < 5; k++) {
+					float d = length(dir - planets[k].xyz);
+					float px = 0.00072 + 0.00036 * log2(1.0 + planets[k].w);
+					if (d < 0.02) {
+						col += planet_colors[k] * planets[k].w * (exp(-d * d / (px * px * 0.9)) + 0.0018 * exp(-d / (px * 1.2))) * night * ext;
+					}
+				}
+			}
 		}
 		// moon disk with maria, plus a soft halo
 		vec3 md = normalize(moon_pos);
 		float th = sqrt(max(2.0 * (1.0 - dot(dir, md)), 0.0));
-		float r = 0.0125;
+		float r = moon_size;
 		if (th < r * 1.2) {
 			vec3 up = abs(md.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
 			vec3 mx = normalize(cross(up, md));

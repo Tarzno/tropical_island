@@ -483,6 +483,26 @@ func _tex(path: String) -> Texture2D:
 	return null
 
 
+## Gives a bark the surface maps of `picture` ("palm": the gray, finely fissured skin; "tree": the
+## furrowed one), laid around the limb (tools/bark_uv.py) instead of onto it from the world's
+## sides: `per_m` pictures to the meter, `rings` leaf scars to the meter (palms, screwpines).
+## (Until 2026-12-26 every tree of the island wore the coconut palm's rings.)
+func _bark(name_: String, picture: String, per_m: float, relief: float, rings: float, tint: Color) -> void:
+	var path := "res://assets/textures/bark_%s_" % picture
+	var normal := _tex(path + "normal.png")
+	if normal == null:
+		return
+	var m: ShaderMaterial = _mats[name_]
+	m.set_shader_parameter("limb", true)
+	m.set_shader_parameter("albedo_tex", _tex(path + "albedo.png"))
+	m.set_shader_parameter("normal_tex", normal)
+	m.set_shader_parameter("orh_tex", _tex(path + "orh.png"))
+	m.set_shader_parameter("scale", per_m)
+	m.set_shader_parameter("relief", relief)
+	m.set_shader_parameter("rings", rings)
+	m.set_shader_parameter("tint", tint)
+
+
 func _noise_tex(freq: float, size: int, normal := false, cellular := false, noise_seed := 0, bump := 8.0, octaves := 5) -> NoiseTexture2D:
 	var n := FastNoiseLite.new()
 	n.seed = noise_seed
@@ -530,8 +550,13 @@ func _build_materials() -> void:
 		"litter_albedo": _tex("res://assets/textures/litter_albedo.png"),
 		"grass_albedo": _tex("res://assets/textures/grass_albedo.png"),
 		"litter_normal": _tex("res://assets/textures/litter_normal.png"),
+		"litter_orh": _tex("res://assets/textures/litter_orh.png"),
+		"litter_maps": _tex("res://assets/textures/litter_orh.png") != null,
 		"grass_normal": _tex("res://assets/textures/grass_normal.png"),
 		"granite_albedo": _tex("res://assets/textures/granite_albedo.png"),
+		"granite_normal": _tex("res://assets/textures/granite_normal.png"),
+		"granite_orh": _tex("res://assets/textures/granite_orh.png"),
+		"granite_maps": _tex("res://assets/textures/granite_normal.png") != null,
 		"water_normal": _noise_tex(0.02, 256, true, false, 37, 6.0, 3),
 		"sun_dir_world": SUN_TO.normalized(),
 	})
@@ -540,19 +565,24 @@ func _build_materials() -> void:
 	_mats["SeyGranite"] = _shader_mat("res://shaders/triplanar_rock.gdshader", {
 		"albedo_tex": granite, "noise_tex": macro, "scale": 0.28,
 		"tint": Color(0.93, 0.9, 0.88), "roughness": 0.72, "bump": 1.0, "moss": 0.4,
+		"normal_tex": _tex("res://assets/textures/granite_normal.png"), "orh_tex": _tex("res://assets/textures/granite_orh.png"),
+		"maps": _tex("res://assets/textures/granite_normal.png") != null,
 	})
 	_mats["PalmBark"] = _shader_mat("res://shaders/triplanar_rock.gdshader", {
 		"albedo_tex": _tex("res://assets/textures/palm_bark.png"), "noise_tex": macro, "scale": 0.9,
 		"tint": Color(0.82, 0.76, 0.68), "roughness": 0.85, "bump": 1.4, "waterline_effects": 0.0,
 	})
+	_bark("PalmBark", "palm", 1.5, 1.6, 22.0, Color(0.98, 0.95, 0.9))
 	_mats["Driftwood"] = _shader_mat("res://shaders/triplanar_rock.gdshader", {
 		"albedo_tex": _tex("res://assets/textures/palm_bark.png"), "noise_tex": macro, "scale": 1.6,
 		"tint": Color(0.72, 0.65, 0.56), "roughness": 0.9, "bump": 1.6, "waterline_effects": 0.0,
 	})
+	_bark("Driftwood", "palm", 1.6, 1.8, 0.0, Color(1.0, 0.96, 0.9))
 	_mats["TakamakaBark"] = _shader_mat("res://shaders/triplanar_rock.gdshader", {
 		"albedo_tex": _tex("res://assets/textures/palm_bark.png"), "noise_tex": macro, "scale": 0.6,
 		"tint": Color(0.62, 0.58, 0.52), "roughness": 0.85, "bump": 1.0, "waterline_effects": 0.0, "moss": 0.6,
 	})
+	_bark("TakamakaBark", "tree", 0.9, 1.8, 0.0, Color(1.2, 1.15, 1.07))
 
 	_mats["BushLeaf"] = _shader_mat("res://shaders/leaf.gdshader", {
 		"color_a": lin(0.02, 0.07, 0.015), "color_b": lin(0.10, 0.27, 0.05),
@@ -666,15 +696,18 @@ func _build_materials() -> void:
 		"albedo_tex": _tex("res://assets/textures/palm_bark.png"), "noise_tex": macro, "scale": 0.8,
 		"tint": Color(0.78, 0.74, 0.68), "roughness": 0.85, "bump": 0.9, "waterline_effects": 0.0, "moss": 0.35,
 	})
+	_bark("BadamierBark", "tree", 1.4, 1.4, 0.0, Color(1.35, 1.31, 1.24))
 	# Pisonia: pale gray, smooth, soft-wooded
 	_mats["PisoniaBark"] = _shader_mat("res://shaders/triplanar_rock.gdshader", {
 		"albedo_tex": _tex("res://assets/textures/palm_bark.png"), "noise_tex": macro, "scale": 0.6,
 		"tint": Color(0.92, 0.9, 0.84), "roughness": 0.8, "bump": 0.5, "waterline_effects": 0.0, "moss": 0.25,
 	})
+	_bark("PisoniaBark", "palm", 0.8, 1.0, 0.0, Color(1.16, 1.14, 1.08))
 	_mats["VacoaBark"] = _shader_mat("res://shaders/triplanar_rock.gdshader", {
 		"albedo_tex": _tex("res://assets/textures/palm_bark.png"), "noise_tex": macro, "scale": 2.2,
 		"tint": Color(0.86, 0.78, 0.66), "roughness": 0.85, "bump": 1.2, "waterline_effects": 0.0, "moss": 0.1,
 	})
+	_bark("VacoaBark", "palm", 2.2, 1.4, 30.0, Color(1.0, 0.95, 0.86))
 	# jackfruit: warty green-yellow skin
 	var jf := StandardMaterial3D.new()
 	jf.albedo_color = lin(0.4, 0.46, 0.1)
@@ -706,6 +739,7 @@ func _build_materials() -> void:
 		"albedo_tex": _tex("res://assets/textures/palm_bark.png"), "noise_tex": macro, "scale": 1.3,
 		"tint": Color(0.55, 0.5, 0.45), "roughness": 0.8, "bump": 0.8, "moss": 0.2,
 	})
+	_bark("MangroveBark", "tree", 1.8, 1.2, 0.0, Color(0.95, 0.88, 0.8))
 	# wet calcite flowstone of the stalactites
 	var flow := StandardMaterial3D.new()
 	flow.albedo_color = lin(0.8, 0.75, 0.66)
@@ -754,20 +788,6 @@ func _build_materials() -> void:
 		nut.uv1_triplanar = true
 		nut.uv1_scale = Vector3.ONE * cm[4]
 		_mats[cm[0]] = nut
-	_mats["TortShell"] =_shader_mat("res://shaders/tortoise_shell.gdshader", {})
-	var tskin := StandardMaterial3D.new()
-	tskin.albedo_color = lin(0.13, 0.12, 0.11)
-	tskin.normal_enabled = true
-	tskin.normal_texture = _noise_tex(0.18, 256, true, true, 41, 16.0, 2)
-	tskin.normal_scale = 1.4
-	tskin.uv1_triplanar = true
-	tskin.uv1_scale = Vector3(14, 14, 14)
-	tskin.roughness = 0.9
-	_mats["TortSkin"] = tskin
-	var teye := StandardMaterial3D.new()
-	teye.albedo_color = Color(0.01, 0.008, 0.006)
-	teye.roughness = 0.08
-	_mats["TortEye"] = teye
 	var nest := StandardMaterial3D.new()
 	nest.albedo_color = lin(0.22, 0.16, 0.1)
 	nest.roughness = 0.95

@@ -676,6 +676,15 @@ func _update_millipedes(delta: float, pp: Vector3, act: float) -> void:
 var _trunks: Array = []       # where trunks stand: Vector3 (a palm's foot or a tree's)
 
 
+func trunks() -> Array:
+	if _trunks.is_empty():
+		for t: Dictionary in _ls.palm_trunks:
+			_trunks.append((t["pts"] as PackedVector3Array)[0])
+		for t: Dictionary in _ls.tree_spots:
+			_trunks.append((t["xf"] as Transform3D).origin)
+	return _trunks
+
+
 func _trunk_step(pos: Vector3, nrm: Vector3, dir: Vector3, step: float) -> Dictionary:
 	var guess := pos + dir * step
 	var hit := _ray(guess + nrm * 0.1, guess - nrm * 0.2)
@@ -690,13 +699,8 @@ func _trunk_dir(nrm: Vector3, phi: float) -> Vector3:
 
 
 func _place_on_trunk(d: Dictionary, pp: Vector3) -> bool:
-	if _trunks.is_empty():
-		for t: Dictionary in _ls.palm_trunks:
-			_trunks.append((t["pts"] as PackedVector3Array)[0])
-		for t: Dictionary in _ls.tree_spots:
-			_trunks.append((t["xf"] as Transform3D).origin)
 	var near: Array = []
-	for b: Vector3 in _trunks:
+	for b: Vector3 in trunks():
 		var dd := Vector2(b.x - pp.x, b.z - pp.z).length()
 		if dd > 2.5 and dd < 9.0 and _in_view(pp, b) and float(_ls.cave_dist(Vector2(b.x, b.z))) > 10.0:
 			near.append(b)

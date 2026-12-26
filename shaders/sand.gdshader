@@ -13,8 +13,14 @@ uniform sampler2D landmask : filter_linear, repeat_disable;
 uniform sampler2D litter_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D litter_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool litter_maps = false;       // (the leaf litter has maps of its own: tools/pbr.py)
+uniform sampler2D litter_orh : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D granite_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// (the granite's own surface, as on the boulders: triplanar_rock.gdshader)
+uniform bool granite_maps = false;
+uniform sampler2D granite_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D granite_orh : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D water_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 
 uniform vec3 tint_dry : source_color = vec3(1.0, 0.97, 0.92);
@@ -77,6 +83,24 @@ vec3 bomb_color(sampler2D t, vec2 uv) {
 	vec3 d = textureGrad(t, uv + hash22(c + vec2(0, 1)) * 7.31, dx, dy).rgb;
 	vec3 e = textureGrad(t, uv + hash22(c + vec2(1, 1)) * 7.31, dx, dy).rgb;
 	return a * w.x + b * w.y + d * w.z + e * w.w;
+}
+
+// The same for a ground that knows its height (blue of its `orh` map): where two cells meet the
+// higher leaf lies on top, whole, instead of both showing through each other. Gives the weights.
+vec4 bomb_by_height(sampler2D orh, vec2 uv, vec2 dx, vec2 dy, out vec2 u0, out vec2 u1, out vec2 u2, out vec2 u3) {
+	vec2 c = floor(uv);
+	vec2 f = fract(uv);
+	vec2 w = f * f * (3.0 - 2.0 * f);
+	u0 = uv + hash22(c) * 7.31;
+	u1 = uv + hash22(c + vec2(1, 0)) * 7.31;
+	u2 = uv + hash22(c + vec2(0, 1)) * 7.31;
+	u3 = uv + hash22(c + vec2(1, 1)) * 7.31;
+	vec4 b = vec4((1.0 - w.x) * (1.0 - w.y), w.x * (1.0 - w.y), (1.0 - w.x) * w.y, w.x * w.y);
+	vec4 h = vec4(textureGrad(orh, u0, dx, dy).b, textureGrad(orh, u1, dx, dy).b, textureGrad(orh, u2, dx, dy).b, textureGrad(orh, u3, dx, dy).b);
+	h = h * 0.55 + b * 1.6 - step(b, vec4(0.004)) * 9.0;
+	float top = max(max(h.x, h.y), max(h.z, h.w)) - 0.07;
+	h = max(h - top, vec4(0.0));
+	return h / (h.x + h.y + h.z + h.w);
 }
 
 vec3 bomb_normal(sampler2D t, vec2 uv) {
@@ -149,7 +173,26 @@ void fragment() {
 	vec3 floor_n = vec3(0.0);
 	if (forest > 0.0) {
 		// fallen leaves and humus under the trees
-		vec3 lit = bomb_color(litter_albedo, p / 2.3);
+		vec3 lit;
+		vec3 lit_n = vec3(0.0);
+		if (litter_maps) {
+			vec2 luv = p / 1.45;
+			vec2 lx = dFdx(luv);
+			vec2 ly = dFdy(luv);
+			vec2 u0; vec2 u1; vec2 u2; vec2 u3;
+			vec4 lw = bomb_by_height(litter_orh, luv, lx, ly, u0, u1, u2, u3);
+			lit = textureGrad(litter_albedo, u0, lx, ly).rgb * lw.x + textureGrad(litter_albedo, u1, lx, ly).rgb * lw.y
+				+ textureGrad(litter_albedo, u2, lx, ly).rgb * lw.z + textureGrad(litter_albedo, u3, lx, ly).rgb * lw.w;
+			lit_n = (textureGrad(litter_normal, u0, lx, ly).xyz * lw.x + textureGrad(litter_normal, u1, lx, ly).xyz * lw.y
+				+ textureGrad(litter_normal, u2, lx, ly).xyz * lw.z + textureGrad(litter_normal, u3, lx, ly).xyz * lw.w) * 2.0 - 1.0;
+			// (OpenGL: green points up the picture, whose rows run along +z)
+			lit_n = vec3(lit_n.x, -lit_n.y, lit_n.z) * 1.1;
+			lit *= mix(1.0, textureGrad(litter_orh, u0, lx, ly).r * lw.x + textureGrad(litter_orh, u1, lx, ly).r * lw.y
+				+ textureGrad(litter_orh, u2, lx, ly).r * lw.z + textureGrad(litter_orh, u3, lx, ly).r * lw.w, 0.5);
+		} else {
+			lit = bomb_color(litter_albedo, p / 2.3);
+			lit_n = bomb_normal(litter_normal, p / 2.3);
+		}
 		float shade_n = texture(macro_noise, p * 0.021 + 3.0).r;
 		lit *= mix(0.55, 0.95, shade_n);
 		// patches of moss and seedlings
@@ -165,7 +208,7 @@ void fragment() {
 		grs = mix(grs, lit * 0.9, bare * 0.6);
 		vec3 ground_c = mix(lit, grs, summit);
 		col = mix(col, ground_c, forest);
-		floor_n = mix(bomb_normal(litter_normal, p / 2.3), bomb_normal(grass_normal, p / 1.7), summit) * forest;
+		floor_n = mix(lit_n * (litter_maps ? 1.0 - 0.7 * herb : 1.0), bomb_normal(grass_normal, p / 1.7), summit) * forest;
 	}
 
 	// --- bare rock (mask g): granite slabs and whalebacks, hard reef under water ---
@@ -179,6 +222,7 @@ void fragment() {
 	float reef = smoothstep(0.3, 0.62, rock_e) * smoothstep(-0.25, -0.6, w_pos.y) * (1.0 - wet_rock);
 	vec3 up_n = normalize(w_nrm);
 	vec2 g_grad = vec2(0.0);
+	vec3 g_orh = vec3(1.0, 0.6, 0.5);
 	if (granite > 0.0) {
 		vec3 bw = pow(abs(up_n), vec3(4.0));
 		bw /= bw.x + bw.y + bw.z;
@@ -191,23 +235,33 @@ void fragment() {
 		vec3 q3 = w_pos * 1.1 + 0.3;
 		vec3 g3 = texture(granite_albedo, q3.zy).rgb * bw.x + texture(granite_albedo, q3.xz).rgb * bw.y + texture(granite_albedo, q3.xy).rgb * bw.z;
 		vec3 gmean = textureLod(granite_albedo, vec2(0.5), 12.0).rgb;
-		vec3 gc = mix(gmean, mix(g3, g1, 0.3), 0.5 - 0.2 * smoothstep(4.0, 30.0, dist)) * mix(0.9, 1.08, dot(g2, vec3(0.33)) / max(dot(gmean, vec3(0.33)), 0.01) * 0.5 + 0.5);
+		vec3 gc = mix(gmean, mix(g3, g1, 0.3), 0.5 - 0.2 * smoothstep(4.0, 30.0, dist) + (granite_maps ? 0.45 : 0.0)) * mix(0.9, 1.08, dot(g2, vec3(0.33)) / max(dot(gmean, vec3(0.33)), 0.01) * 0.5 + 0.5);
 		// relief: the flaked sheets and the pitting, from the height function (fades with distance)
 		float gfade = smoothstep(90.0, 12.0, dist);
 		float ge = 0.035;
 		// (the pitting only faintly: at full strength every pit was a black fleck in the sun)
 		float g_h1 = granite_h(p, 0.1);
-		g_grad = vec2(granite_h(p + vec2(ge, 0.0), 0.1) - g_h1, granite_h(p + vec2(0.0, ge), 0.1) - g_h1) / ge * 0.13 * gfade;
+		g_grad = vec2(granite_h(p + vec2(ge, 0.0), 0.1) - g_h1, granite_h(p + vec2(0.0, ge), 0.1) - g_h1) / ge * (granite_maps ? 0.05 : 0.13) * gfade;
 		// grain: the crystals stand out a little (close up)
-		float l0 = dot(g1, vec3(0.33));
 		vec2 qg = w_pos.xz * 0.28;
+		if (granite_maps) {
+			// (g_grad is a slope that is taken off the normal: hence x with a minus, and the map's green,
+			// which points up the picture, as it is)
+			vec2 t1 = texture(granite_normal, qg).xy * 2.0 - 1.0;
+			vec2 t2 = texture(granite_normal, w_pos.xz * 1.1 + 0.3).xy * 2.0 - 1.0;
+			g_grad += (vec2(-t1.x, t1.y) + vec2(-t2.x, t2.y) * 0.4 * smoothstep(9.0, 2.0, dist)) * 2.2 * bw.y * smoothstep(70.0, 12.0, dist);
+			g_orh = texture(granite_orh, qg).rgb;
+			gc *= mix(1.0, g_orh.r, 0.5);
+		} else {
+		float l0 = dot(g1, vec3(0.33));
 		g_grad += vec2(dot(texture(granite_albedo, qg + vec2(0.012, 0.0)).rgb, vec3(0.33)) - l0, dot(texture(granite_albedo, qg + vec2(0.0, 0.012)).rgb, vec3(0.33)) - l0) * 1.5 * bw.y * smoothstep(14.0, 2.0, dist);
+		}
 		// weathering: pale, slightly pink where a sheet came off not long ago, gray-black films
 		// of algae on the old surfaces; the lower sheet edges are always dirtier
 		// (from the broad sheets only: with the fine pitting in it the stains broke up into flecks)
 		float stain = smoothstep(0.3, 0.7, texture(macro_noise, p * 0.037 + 1.9).r + (texture(macro_noise, p * 0.31 + 2.1, 2.0).r - 0.5) * 0.9);
 		gc *= mix(vec3(0.5, 0.47, 0.44), vec3(0.9, 0.83, 0.78), stain) * mix(0.8, 1.1, mn2);
-		gc *= mix(0.72, 1.0, smoothstep(0.0, 0.25, fract(texture(macro_noise, p * 0.31 + 2.1).r * 7.0)));
+		gc *= mix(granite_maps ? 0.95 : 0.72, 1.0, smoothstep(0.0, 0.25, fract(texture(macro_noise, p * 0.31 + 2.1).r * 7.0)));
 		// joints: two sets of cracks, their shoulders rounded off, soil and moss in some
 		vec3 j1 = joint_set(p, vec2(0.92, 0.39), 2.7, 1.0);
 		vec3 j2 = joint_set(p, vec2(-0.31, 0.95), 4.4, 2.0);
@@ -383,6 +437,6 @@ void fragment() {
 	// sand covered by water gets no specular of its own (the water surface provides it)
 	float covered = max(under, film);
 	wet = max(wet, rw * 0.8);
-	ROUGHNESS = mix(mix(mix(mix(0.92, 0.72, granite), 0.38, wet) - film * 0.3, 0.95, covered), 0.07, stream_w) - damp * (1.0 - stream_w) * 0.3;
+	ROUGHNESS = mix(mix(mix(mix(0.92, clamp(0.72 + (g_orh.g - 0.6) * 0.6, 0.35, 1.0), granite), 0.38, wet) - film * 0.3, 0.95, covered), 0.07, stream_w) - damp * (1.0 - stream_w) * 0.3;
 	SPECULAR = mix(mix(0.35, 0.55, wet) * (1.0 - 0.95 * covered), 0.6, stream_w);
 }

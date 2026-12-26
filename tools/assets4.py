@@ -460,7 +460,7 @@ def tree_tips(path=os.path.join(ROOT, "tools", "assets3.py")):
 
 
 # ------------------------------------------------------------------ giant tortoise
-def tortoise():
+def tortoise():      # (the model of version 1.0; since then tools/tortoise_shell.py and tools/tortoise_body.py)
     col = new_col(); objs = []
     shell_m = mat("TortShell", (0.16, 0.13, 0.1), 0.7)
     skin_m = mat("TortSkin", (0.2, 0.18, 0.16), 0.85)

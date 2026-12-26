@@ -2,7 +2,7 @@ extends Node
 ## The tide. The sea rises and falls with the moon, at the real pace: high water when the
 ## moon stands highest over the island and again when it stands lowest under it (every 12
 ## hours and 25 minutes), the range growing and shrinking between spring tides (new and full
-## moon) and neaps (the half moons). It is the moon of the sky (scripts/daycycle.gd): by
+## moon) and neaps (the half moons), and a little with the moon's distance. It is the moon of the sky (scripts/daycycle.gd): by
 ## the computer's clock and date as the game starts, so that the shore a player finds
 ## depends on the hour and the day, and whoever stays for hours sees it move; and if the
 ## moon's phase is set with M or the time of day with T, the tide goes with that moon.
@@ -23,8 +23,7 @@ const MEAN := -0.25
 const SPRINGS := 0.55          # half the range at spring tides
 const NEAPS := 0.28            # ... and at neaps
 const STATES := [["Tide by the moon", NAN], ["High water", 0.3], ["Half tide", -0.25], ["Low water", -0.8]]
-## (the moon's numbers are the sky's: one new moon, the month's length, the hour of noon)
-const DayClock := preload("res://scripts/daycycle.gd")
+const FAR_MOON := 0.82         # the range with the moon at its furthest, against its nearest
 
 var level := 0.0               # the sea's level now
 var state := 0                 # 0: by the clock; 1-3: set by hand
@@ -50,32 +49,23 @@ func setup(ls: Node) -> void:
 		InputMap.action_add_event("tide", e)
 
 
-## The tide under a moon of the phase `phase` (0 new, 0.5 full) at the hour `hour` of the
-## day: spring tides at new and full moon, neaps at the half moons; high water when the moon
-## stands highest over the island and again when it stands lowest under it, so every day
-## some 50 minutes later than the day before.
-static func level_at(phase: float, hour: float) -> float:
+## The tide under a moon that is `past` turns past its highest place, of the phase `phase` (0
+## new, 0.5 full) and `near` (0 .. 1): spring tides at new and full moon, neaps at the half moons,
+## the greatest of all when the moon is near; high water when it stands highest over the
+## island and again when it stands lowest under it, so every day some 50 minutes later.
+static func level_at(past: float, phase: float, near: float) -> float:
 	var springs := 0.5 + 0.5 * cos(2.0 * TAU * phase)
-	var moon_angle := TAU * (hour - DayClock.NOON) / 24.0 - TAU * phase        # 0 when the moon stands highest
-	return MEAN + lerpf(NEAPS, SPRINGS, springs) * cos(2.0 * moon_angle)
+	return MEAN + lerpf(NEAPS, SPRINGS, springs) * lerpf(FAR_MOON, 1.0, near) * cos(2.0 * TAU * past)
 
 
-## The tide's level at a moment of the real calendar (seconds since 1970): what a tide
-## table would say.
-static func by_clock(unix: float) -> float:
-	var bias := float(Time.get_time_zone_from_system()["bias"]) * 60.0
-	return level_at(fposmod((unix - DayClock.NEW_MOON) / DayClock.SYNODIC, 1.0), fposmod((unix + bias) / 3600.0, 24.0))
-
-
-## The tide as the sky has it, now or `ahead` hours on: by the moon's phase and the hour that
-## scripts/daycycle.gd shows. (Until 2026-11-12 the tide asked the computer's clock by
-## itself: with a full moon set with M the sea kept the half moon's neap range, and with
-## T's night the moon stood where the preset's hour put it while high water came by the
-## wall clock.)
+## The tide as the sky has it, now or `ahead` hours on: by the moon that scripts/daycycle.gd
+## shows. (Until 2026-11-12 the tide asked the computer's clock by itself, and M and T did
+## not move it.)
 func by_sky(ahead := 0.0) -> float:
-	if _daycycle == null or not _daycycle.has_method("sky_hour"):
-		return by_clock(Time.get_unix_time_from_system() + ahead * 3600.0)
-	return level_at(float(_daycycle.moon_phase()) + ahead * 3600.0 / DayClock.SYNODIC, float(_daycycle.sky_hour()) + ahead)
+	if _daycycle == null or not _daycycle.has_method("moon_pull"):
+		return MEAN
+	var m: Vector3 = _daycycle.moon_pull(ahead)
+	return level_at(m.x, m.y, m.z)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -142,4 +132,4 @@ func report() -> Dictionary:
 			next_high = k * 5.0
 	return {"level": snappedf(level, 0.001), "state": STATES[state][0], "by the moon now": snappedf(by_sky(), 0.001),
 		"in an hour": snappedf(by_sky(1.0), 0.001), "highest in the next 12.5 h": snappedf(best, 0.001), "in (min)": next_high, "lowest in the next 12.5 h": snappedf(worst, 0.001),
-		"by the real clock now": snappedf(by_clock(Time.get_unix_time_from_system()), 0.001), "wet to": snappedf(_wet, 0.001)}
+		"wet to": snappedf(_wet, 0.001)}

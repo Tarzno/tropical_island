@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
-// Ghost crab (and, darker, the rock crabs). The mesh is built by scripts/small_models.gd: crab():
+// Ghost crab. The mesh is built by scripts/small_models.gd: crab():
 // it walks sideways along x, its front (eyes, claws) is +z, the sand is y = 0.
 // The four walking legs of each side are jointed. Every leg vertex is stored relative to its
 // bone (UV = along the bone, offset in the leg's plane; UV2.x = offset across; NORMAL likewise;

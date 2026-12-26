@@ -5,7 +5,7 @@
 set -e
 cd "${0:A:h}/.."
 GODOT=/Applications/Godot.app/Contents/MacOS/Godot
-printf '{"version": "1.0", "generated": "%s"}\n' "$(date '+%Y-%m-%d %H:%M')" > build_info.json
+printf '{"version": "1.1", "generated": "%s"}\n' "$(date '+%Y-%m-%d %H:%M')" > build_info.json
 # the license notices the app shows under "Licenses", as a file for the repository
 "$GODOT" --headless --path . --script tools/licenses_txt.gd -- THIRD-PARTY-LICENSES.txt 2>/dev/null | grep wrote
 mkdir -p build

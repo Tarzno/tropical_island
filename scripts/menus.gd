@@ -234,15 +234,15 @@ func _about_content() -> Control:
 	sep.add_theme_constant_override("separation", 16)
 	v.add_child(sep)
 	var generated: String = _build.get("generated", "2026-11-08")
-	v.add_child(_label("Version %s  ·  generated %s" % [_build.get("version", "1.0"), generated], 22))
+	v.add_child(_label("Version %s  ·  generated %s" % [_build.get("version", "1.1"), generated], 22))
 	# (the credits, word for word as agreed on 2026-11-12)
-	v.add_child(_label("Idea and direction by Hanno Teeling.", 23, Color(1.0, 0.86, 0.6, 0.95)))
+	v.add_child(_label("Idea and direction by Tarzno.", 23, Color(1.0, 0.86, 0.6, 0.95)))
 	v.add_child(_label("Concept extension and initial implementation by Claude Opus 5.5.", 23, Color(1.0, 0.86, 0.6, 0.95)))
 	v.add_child(_label("Further substantial extension and refinement by Claude Fable 5.2.", 23, Color(1.0, 0.86, 0.6, 0.95)))
 	# (the license's line: under the credits, above "Built with Godot")
 	v.add_child(_label("Application licensed under CC BY-NC-SA 4.0", 19, Color(1, 1, 1, 0.6)))
 	v.add_child(_label("Built with Godot %s" % Engine.get_version_info()["string"].get_slice(" ", 0), 19, Color(1, 1, 1, 0.6)))
-	v.add_child(_label("Models scripted in Blender and in code · textures by Z Image Turbo · sounds by Stable Audio 3", 17, Color(1, 1, 1, 0.55)))
+	v.add_child(_label("Models scripted in Blender and in code · textures by Z Image Turbo and Comfy Tatami · sounds by Stable Audio 3", 17, Color(1, 1, 1, 0.55)))
 	v.add_child(_label("Esc or click outside to close", 16, Color(1, 1, 1, 0.45)))
 	return v
 

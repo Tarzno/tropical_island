@@ -210,7 +210,7 @@ def bullets(items, style=SMALL, gap=3.2):
 
 def build():
     doc = BaseDocTemplate(OUT, pagesize=A4, leftMargin=MX, rightMargin=MX, topMargin=MT, bottomMargin=MB,
-                          title="Tropical Island: a walker's manual and field guide", author="Hanno Teeling", subject="Manual")
+                          title="Tropical Island: a walker's manual and field guide", author="Tarzno", subject="Manual")
     full = Frame(MX, MB, CW, H - MT - MB, id="full", leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
     doc.addPageTemplates([PageTemplate("cover", [Frame(0, 0, W, H, id="c")], onPage=cover), PageTemplate("page", [full], onPageEnd=later)])
     S = [NextPageTemplate("page"), Spacer(1, 1), PageBreak()]
@@ -256,7 +256,7 @@ def build():
     pw4 = (CW - 3 * 3 * mm) / 4
     S += [Row([Picture("day_noon", pw4, pw4 * 2 / 3, "Midday"), Picture("day_golden", pw4, pw4 * 2 / 3, "Golden hour"),
                Picture("day_sunset", pw4, pw4 * 2 / 3, "Sunset"), Picture("day_night", pw4, pw4 * 2 / 3, "Night, full moon")], gap=3 * mm), Spacer(1, 3 * mm)]
-    pics = {"The moon and the stars": [("moon", "A full moon over the lagoon."), ("bat", "A fruit bat crosses the night sky.")],
+    pics = {"The moon and the stars": [("moon", "The Milky Way over the beach in July."), ("bat", "A fruit bat crosses the night sky.")],
             "The tide": [("tide_high", "The east headland at high water ..."), ("tide_low", "... and at low water, with its tide pools.")],
             "Rain": [("rain", "A shower on the start beach."), ("rainbow", "As the sun returns: a rainbow, far off.")],
             "The glowing sea": [("glow", "Surf lit blue by plankton.")]}
@@ -276,6 +276,10 @@ def build():
         else:
             block = Table([[[head, Paragraph(text, SMALL)]]], colWidths=[CW], style=TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
         S += [KeepTogether([block, Spacer(1, 3.5 * mm)])]
+        if title == "The tide":
+            pw3 = (CW - 2 * 3 * mm) / 3
+            S += [KeepTogether([Paragraph("The evening sky through the year", H2), Paragraph(C.SKY, SMALL), Spacer(1, 1.5 * mm),
+                                Row([Picture(s_, pw3, pw3 * 0.5, cap) for s_, cap in C.SKY_PICS], gap=3 * mm)])]
     t, x = C.MORE[2]
     S += [Paragraph("<font name='%s' color='#0B5563'>%s.</font> %s" % (SANS_D, t, x), SMALL)]
     S += [Spacer(1, 3 * mm), Paragraph("How to meet the wildlife", H2)] + bullets(C.TIPS)

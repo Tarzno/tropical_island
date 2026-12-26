@@ -66,10 +66,13 @@ PLACES = [
     (12, 23, -2, "The boat", "An old boat at anchor in the lagoon, riding the swell."),
 ]
 
+SKY = ("Each season has its own stars. The lines are drawn here only: on the island you find the figures yourself.")
+SKY_PICS = [("sky_orion", "Late December, 8 pm, looking east."), ("sky_crux", "Mid-May, 8:30 pm, looking south."), ("sky_scorpius", "Early July, 8 pm, looking southeast.")]
+
 FEATURES = [
     ("The day", "T",
-     "The island's hour is your own. Sunrise comes at about 6:20 in the east, behind the island, "
-     "and sunset at about 18:20 in the west, over the sea off the start beach, as near the equator all year. "
+     "The island's hour is your own. Sunrise comes a little after six in the east, behind the island, "
+     "and sunset a little after six in the west, over the sea off the start beach, as near the equator all year. "
      "The sun takes its true path for the Seychelles on today's date: from November to January it "
      "passes south of overhead, from May to July north, and the point of sunset wanders along the "
      "horizon with it. "
@@ -81,22 +84,23 @@ FEATURES = [
      "The moon shows the real phase for today's date and crosses the sky as the real moon "
      "does. A full moon rises behind the island as the sun sets and stands high at "
      "midnight; a young crescent hangs over the sea after sunset, lying on its back like a "
-     "boat, as it does in the tropics. Its light follows its phase and height. At new moon "
-     "the night belongs to a southern sky of stars and the Milky Way, which turn with the hours."),
+     "boat, as it does in the tropics. At new moon the night belongs to the stars, and they are "
+     "the real ones: Orion on December evenings, the Southern Cross from April to July, and "
+     "the planets where they stand tonight."),
     ("The tide", "G",
      "The sea rises and falls at its real pace, with high water every 12 hours and 25 minutes, "
      "about 50 minutes later each day. Because the moon drives it, the range is greatest at "
      "new and full moon (spring tides) and smallest at half moon (neaps). At high water the "
      "sea stands among the mangrove roots. At low water the beaches are some five meters "
      "wider, the reef crest comes out of the sea and tide pools are left on the east "
-     "headland. Shorebirds, mudskippers and young sharks follow the water's edge."),
+     "headland. Shorebirds and young sharks follow the water's edge."),
     ("Rain", "N",
      "Rarely, a shower passes at its natural pace. The sky closes, the wind doubles and the "
      "trees show it, then it rains for a quarter of an hour or more. Sand and rock turn dark, "
      "rings spread on the sea, lizards and butterflies take cover; under overhanging granite "
-     "it stays dry. Toward the end the sun returns while the last drops fall. If it stands "
+     "it stays dry, and drops fall from the rim. Toward the end the sun returns while the last drops fall. If it stands "
      "low, look away from it for a rainbow, far off and often double. Afterward the leaves "
-     "glint, the trees drip and the frogs call. Rain brings out hermit crabs, millipedes and snails."),
+     "glint and drip for some ten minutes, more when a gust shakes them, and the frogs call. Rain brings out hermit crabs, millipedes and snails."),
     ("The glowing sea", "B",
      "On about one night in three the sea glows. A bloom of <i>Noctiluca</i>, a single-celled "
      "plankton, flashes blue wherever the water is stirred: in the breaking surf, in your "
@@ -240,7 +244,8 @@ SECTIONS = [
   ("tortoise", "Aldabra giant tortoise", "Aldabrachelys gigantea", "E", "A pair grazes on the grassy ridge above the grotto.",
    "One of the last two kinds of giant tortoise on Earth. Males can weigh 250 kg and many "
    "live well beyond a hundred years. On Aldabra atoll some hundred thousand keep the grass "
-   "cropped like a lawn. Come too close and it pulls in head and legs with a hiss."),
+   "cropped like a lawn. Large plates armor its forelegs, which close the shell like a door "
+   "when it takes fright: come too close and it pulls in head and legs with a hiss."),
   ("skink", "Seychelles skink", "Trachylepis sechellensis", "E", "On rocks, the forest floor and the upper beach, in sunshine.",
    "A sleek bronze lizard with a dark stripe along each side, always busy. On seabird "
    "islands skinks live in astonishing numbers, feeding on fish dropped under the nests and "
@@ -264,10 +269,11 @@ SECTIONS = [
    "Pale as the sand and very fast: it can run two meters in a second, sideways. Adults "
    "carry a pointed horn on top of each eye. The burrow goes down to damp sand, where the "
    "crab wets its gills. Round holes and scribbled tracks give it away."),
-  ("rockcrab", "Rock crab", "Grapsus tenuicrustatus", "", "On the boulders at the waterline, in the splash of the waves.",
-   "A dark, flat crab that clings to wave-washed granite and darts across it on the tips "
-   "of its legs. It scrapes algae off the rock with its claws, as if with spoons. It never "
-   "strays far from a crack to vanish into."),
+  ("rockcrab", "Rock crab", "Grapsus tenuicrustatus", "", "On the granite at the water's edge, and under water; young ones in the tide pools.",
+   "A flat, dark crab, a hand wide across the legs, marbled green and brown, with red, "
+   "white-tipped claws. It grazes the wet rock and is at home on both sides of the "
+   "waterline: step too close and it runs into the sea, pressed flat against the waves. "
+   "Creep up slowly to see one well."),
   ("hermit", "Land hermit crab", "Coenobita rugosus", "N", "A few by day in the shade at the top of the beach; many from golden hour through the night and after rain.",
    "A crab that lives on land in a borrowed snail shell and must move to a larger one as "
    "it grows. It carries a little water in the shell to keep its gills wet. Come within a "
@@ -280,6 +286,10 @@ SECTIONS = [
    "The nest is 'carton', chewed wood glued with saliva. Termites avoid the light, so the "
    "workers travel in covered runways that run down the trunk like veins. The soldiers "
    "have a nozzle for a head and squirt glue at ants."),
+  ("cockroach", "American cockroach", "Periplaneta americana", "IN", "From dusk, under the beach palms, on the forest floor and low on trunks.",
+   "Reddish brown and four centimeters long, with feelers longer than its body. In spite of its name it "
+   "came from Africa and traveled the world on ships. By day it hides under bark and in palm crowns. "
+   "Fine hairs on its tail feel the air a footstep pushes ahead: it is gone before you arrive."),
   ("millipede", "Seychelles giant millipede", "Sechelleptus seychellarum", "EN", "The forest floor from golden hour, at night and after rain. Some climb trunks.",
    "Glossy black and as long as a hand, with legs that move in waves. It eats fallen "
    "leaves and turns a large share of the island's leaf litter back into soil. It does not bite. "
@@ -343,7 +353,7 @@ SECTIONS = [
    "A small, dark heron that stands still for minutes, then strikes. Some have been seen "
    "to drop an insect or a feather on the water as bait and wait for a fish to rise. Come "
    "close and it flies across the pond."),
-  ("myna", "Common myna", "Acridotheres tristis", "I", "A pair strutting on open ground; loud and wary.",
+  ("myna", "Common myna", "Acridotheres tristis", "I", "A pair strutting on open ground, or up on a shrub or a branch; loud and wary.",
    "Brown with a black head, yellow bill and yellow skin around the eye. It was brought "
    "from India in the eighteenth century to eat insect pests and is now everywhere in the "
    "Seychelles. It is clever, a good mimic, and a fierce rival of native birds for nest holes."),
@@ -351,11 +361,11 @@ SECTIONS = [
    "A small dove finely barred like a zebra, with a blue-gray face. It came from Southeast "
    "Asia and is tame almost to the point of walking over your feet. Its soft, rolling coo "
    "is one of the sounds of every Seychelles garden."),
-  ("fody", "Seychelles fody (toc-toc)", "Foudia sechellarum", "E", "Three hopping on the forest floor, almost underfoot.",
+  ("fody", "Seychelles fody (toc-toc)", "Foudia sechellarum", "E", "Three hopping on the forest floor, almost underfoot, or side by side on a branch.",
    "A plain olive-brown weaver, the islands' own. It survived only on a few rat-free "
    "islands such as Cousin, and has since been carried to others. It eats insects, seeds "
    "and, given the chance, a seabird's egg. Males in breeding dress have a yellow face."),
-  ("robin", "Seychelles magpie-robin", "Copsychus sechellarum", "ER", "Rarely, on the forest floor.",
+  ("robin", "Seychelles magpie-robin", "Copsychus sechellarum", "ER", "Rarely, on the forest floor or on a low branch above it.",
    "Glossy black with a white shoulder patch, tame and curious. In the 1960s fewer than "
    "twenty were left, all on Frégate Island. Moving birds to rat-free islands has raised "
    "the number to several hundred. Meeting one here is as lucky as in life."),
@@ -416,6 +426,10 @@ SECTIONS = [
    "A silver pike of the sea, over a meter long, with a jutting lower jaw. It hunts by "
    "ambush, hanging motionless and then striking at great speed. It lets you come within "
    "four or five meters and then slides off to seaward."),
+  ("snapper", "Two-spot red snapper", "Lutjanus bohar", "", "A big one along the reef off the start beach; two young ones to the north-west.",
+   "Called varavara in Creole. A strong hunter that can grow to 90 cm; only the young wear the two silver "
+   "spots on the back. It is curious: float quietly and it comes over and circles you once. At "
+   "dusk it hunts, and the small fish scatter before its rush."),
   ("titan", "Titan triggerfish", "Balistoides viridescens", "", "The shallower reef 30 m out to the south-west.",
    "The biggest triggerfish of the Indo-Pacific, to 75 cm. It swims by waving the fins on "
    "its back and belly while the body stays stiff, and tips head down to blow sand off its "
@@ -466,11 +480,15 @@ SECTIONS = [
   ("sergeant", "Indo-Pacific sergeant", "Abudefduf vaigiensis", "", "Milling in mid-water in loose schools.",
    "Five dark bars on a silver body with a wash of yellow over the back: the stripes of a "
    "sergeant. It feeds on plankton in open water above the reef. The male guards a purple "
-   "patch of eggs on the rock and chases off fish many times his size."),
+   "patch of eggs on the rock. Keep quite still in the water and a school gathers around you."),
   ("parrotfish", "Parrotfish", "Scarus and Chlorurus", "", "Two to four together, nosing down to graze. You hear them crunch.",
    "Its teeth are fused into a beak that scrapes algae off dead coral, rock and all. The "
    "rock is ground up and leaves the fish as fine white sand: a large parrotfish makes "
    "hundreds of kilograms of beach a year. Many sleep in a bubble of their own mucus."),
+  ("wrasse", "Bluestreak cleaner wrasse", "Labroides dimidiatus", "", "Two or three at each of three big corals off the start beach: a cleaning station.",
+   "It lives by picking parasites off other fish, which come to its coral and hold still, head up or head "
+   "down. Watch a surgeonfish, the red snapper or the giant grouper being served. To invite them it dances, "
+   "bobbing up and down. Float still beside the station and it may inspect you too."),
   ("chromis", "Blue-green chromis", "Chromis viridis", "", "A cloud hanging over one spot; it drops to the bottom when alarmed.",
    "A small damselfish that lives in shoals above branching corals, picking plankton from "
    "the water. At any alarm the whole shoal dives between the branches at once. It "
@@ -549,13 +567,13 @@ SECTIONS = [
 ]
 
 CREDITS = [
-    "Idea and direction by Hanno Teeling.",
+    "Idea and direction by Tarzno.",
     "Concept extension and initial implementation by Claude Opus 5.5.",
     "Further substantial extension and refinement by Claude Fable 5.2.",
 ]
 COLOPHON = ("The island itself is imagined: no chart of the Seychelles shows it. Its plants and "
             "animals are real, gathered from across the islands. "
-            "Made with Godot 4.7. All pictures in this manual were taken in the game. Some small "
+            "This manual is for version 1.1, made with Godot 4.7. All pictures in this manual were taken in the game. Some small "
             "animals are shown larger than life so that they can be found. "
-            "Tropical Island and this manual \u00a9 2026 Hanno Teeling, licensed under CC BY-NC-SA 4.0: "
+            "Tropical Island and this manual \u00a9 2026 Tarzno, licensed under CC BY-NC-SA 4.0: "
             "share and adapt them with credit, not commercially, under the same license.")

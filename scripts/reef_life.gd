@@ -9,7 +9,8 @@ extends Node3D
 ##    near, the nearest first, and rise again when it has gone;
 ##  * morays and day octopuses in holes in lumps of old reef rock, and lionfish that hang by a
 ##    big coral (further down).
-## Nothing here hunts, lunges or bolts: a snorkeler looks down on all of it from the surface.
+## Nothing here lunges or bolts: a snorkeler looks down on all of it from the surface. (The
+## one hunt there is, a triggerfish at a sea urchin, is a slow and careful business.)
 ## The anemones themselves and the places with room for a den are found by seabed.gd while it
 ## builds the sea floor; this node (created by island_life.gd) takes them over when that is
 ## done. The models are scripts/reef_models.gd.
@@ -91,6 +92,12 @@ func _process(delta: float) -> void:
 		_place_lionfish()
 		_place_grouper()
 		_place_triggerfish()
+		# the red snappers roam: they take no place from anybody
+		snappers = Node3D.new()
+		snappers.name = "Snappers"
+		snappers.set_script(load("res://scripts/snappers.gd"))
+		add_child(snappers)
+		snappers.setup(self, _ls, _seabed, _daycycle)
 		# (everybody has a place: now the coral garden may grow around them)
 		if _seabed.has_method("grow_garden"):
 			_seabed.grow_garden(_garden_keep())
@@ -100,6 +107,15 @@ func _process(delta: float) -> void:
 	_update_lionfish(delta, eye, night)
 	_update_grouper(delta, eye, night)
 	_update_triggerfish(delta, eye, night)
+	if snappers:
+		snappers.update(delta, eye, night)
+	if cleaners == null and _placed and _seabed.garden_done():
+		# (the cleaner wrasses choose their corals last)
+		cleaners = Node3D.new()
+		cleaners.name = "Cleaners"
+		cleaners.set_script(load("res://scripts/cleaners.gd"))
+		add_child(cleaners)
+		cleaners.setup(self, _ls, _seabed, _player)
 
 
 # ------------------------------------------------------------------ anemonefish
@@ -1138,6 +1154,32 @@ func _grouper_goal(from: Variant = null) -> Vector3:
 	return best
 
 
+## The cleaner wrasses' station calls (scripts/cleaners.gd): the grouper goes to `spot` and stands there for
+## `seconds`. False: it has other things on its mind.
+func grouper_call(spot: Vector3, seconds: float) -> bool:
+	if grouper.is_empty() or grouper["state"] == "away" or float(_daycycle.night if _daycycle else 0.0) > 0.4:
+		return false
+	grouper["state"] = "move"
+	grouper["target"] = Vector3(spot.x, 0, spot.z)
+	grouper["t"] = 60.0
+	grouper["clean"] = seconds
+	return true
+
+
+## 0 on its way to the station, 1 it stands there, -1 it has gone.
+func grouper_stands() -> int:
+	if not grouper.has("clean") or grouper["state"] == "away":
+		return -1
+	return 1 if grouper["state"] == "hover" else 0
+
+
+func grouper_done() -> void:
+	if grouper.has("clean"):
+		grouper.erase("clean")
+		if grouper["state"] != "away":
+			grouper["t"] = 0.0
+
+
 func _update_grouper(delta: float, eye: Vector3, night: float) -> void:
 	if grouper.is_empty():
 		return
@@ -1163,6 +1205,7 @@ func _update_grouper(delta: float, eye: Vector3, night: float) -> void:
 				g["target"] = _grouper_goal(eye)
 				g["t"] = 30.0
 			elif g["t"] <= 0.0:
+				g.erase("clean")
 				if asleep or Vector2(pos.x - home.x, pos.z - home.z).length() > float(g["roam"]) + 0.5:
 					g["target"] = Vector3(home.x, 0, home.z) if not asleep else pos
 				else:
@@ -1174,6 +1217,8 @@ func _update_grouper(delta: float, eye: Vector3, night: float) -> void:
 			if to.length() < 0.3 or g["t"] <= 0.0:
 				g["state"] = "hover"
 				g["t"] = _rng.randf_range(20.0, 55.0) if d > 8.0 else _rng.randf_range(6.0, 12.0)
+				if g.has("clean"):
+					g["t"] = g["clean"]
 			else:
 				g["want"] = atan2(-to.x, -to.z)
 				want_speed = 0.2
@@ -1257,11 +1302,20 @@ func grouper_soak(seconds := 1800.0, swimmer := 0) -> Dictionary:
 ## reef of the lagoon, and a clown triggerfish (Balistoides conspicillum: black with big
 ## white spots, 0.45 m) further out where it is deeper. A triggerfish swims with the fin on
 ## its back and the one below, the body stiff. It cruises over the corals from place to
-## place, and every so often tips head down over a bit of open floor to pick at it. It
+## place, and every so often tips head down over a bit of open floor to pick at it. Every few
+## minutes it goes for a sea urchin (urchin_hunt.gd): blows it over and eats it. It
 ## keeps two to three meters from a swimmer, swimming off without haste. At night it rests
 ## low beside its reef. (The titan's attacks on divers near its nest are left out: nothing
 ## here is to frighten.)
 var triggers: Array = []
+const HUNT_EVERY := Vector2(110.0, 230.0)      # seconds from one urchin to the next
+## While it is at an urchin it lets a swimmer come closer than otherwise.
+const HUNT_SHY := 2.0
+var hunt: Node3D
+var snappers: Node3D
+var cleaners: Node3D
+var _prey_known := false
+var hunting := true             # (for the tests: false is how it was until 2026-12-26)
 
 
 ## The lowest a triggerfish may be at p: above the floor and whatever stands there.
@@ -1286,6 +1340,11 @@ func _trig_ok(t: Dictionary, q: Vector2) -> bool:
 
 
 func _place_triggerfish() -> void:
+	hunt = Node3D.new()
+	hunt.name = "UrchinHunt"
+	hunt.set_script(load("res://scripts/urchin_hunt.gd"))
+	add_child(hunt)
+	hunt.setup(_ls, _seabed, _player)
 	var mesh: ArrayMesh = load("res://scripts/sea_models.gd").triggerfish()
 	var cands: Array = (_seabed.edge_spots as Array) + (_seabed.sand_spots as Array)
 	# [species, length, about where, depth of the floor from .. to]
@@ -1321,7 +1380,7 @@ func _place_triggerfish() -> void:
 		var pos := Vector3(best.x, float(_ls.ground(best.x, best.y)) + 0.9, best.y)
 		var t := {"node": mi, "species": int(spec[0]), "len": float(spec[1]), "home": best, "range": 9.0, "pos": pos, "yaw": _rng.randf() * TAU, "pitch": 0.0,
 			"target": pos, "state": "cruise", "t": _rng.randf_range(4.0, 12.0), "speed": 0.0, "phase": _rng.randf() * TAU, "bend": 0.0, "h": 0.6,
-			"nearest": 1e9, "fastest": 0.0, "feeds": 0, "look": 0.0}
+			"nearest": 1e9, "fastest": 0.0, "feeds": 0, "look": 0.0, "roll": 0.0, "hungry": 25.0 + 40.0 * triggers.size(), "prey": {}}
 		triggers.append(t)
 		_trig_goal(t, null)
 		_pose_trigger(t)
@@ -1329,7 +1388,7 @@ func _place_triggerfish() -> void:
 
 func _pose_trigger(t: Dictionary) -> void:
 	var mi: MeshInstance3D = t["node"]
-	var b := Basis(Vector3.UP, float(t["yaw"])) * Basis(Vector3.RIGHT, float(t["pitch"]))
+	var b := Basis(Vector3.UP, float(t["yaw"])) * Basis(Vector3.RIGHT, float(t["pitch"])) * Basis(Vector3.BACK, float(t["roll"]))
 	mi.global_transform = Transform3D(b.scaled(Vector3.ONE * (float(t["len"]) / 3.6)), t["pos"])
 	mi.set_instance_shader_parameter("phase", t["phase"])
 	mi.set_instance_shader_parameter("amp", 1.0)
@@ -1348,6 +1407,12 @@ func _trig_goal(t: Dictionary, from: Variant) -> void:
 		if not _trig_ok(t, q):
 			continue
 		var d := _rng.randf() if from == null else q.distance_to(Vector2((from as Vector3).x, (from as Vector3).z))
+		if from != null:
+			# (not a place on the far side of them: the way there would lead past their nose)
+			var them := Vector2((from as Vector3).x, (from as Vector3).z)
+			var here := Vector2((t["pos"] as Vector3).x, (t["pos"] as Vector3).z)
+			if Geometry2D.get_closest_point_to_segment(them, here, q).distance_to(them) < minf(here.distance_to(them), 2.0) - 0.1:
+				d *= 0.1
 		if d > best_d:
 			best_d = d
 			best = q
@@ -1357,6 +1422,11 @@ func _trig_goal(t: Dictionary, from: Variant) -> void:
 func _update_triggerfish(delta: float, eye: Vector3, night: float) -> void:
 	for t: Dictionary in triggers:
 		_update_trigger(t, delta, eye, night)
+	if hunt:
+		if not _prey_known and _seabed.garden_done():
+			_prey_known = true
+			hunt.know(triggers, _trig_ok)
+		hunt.update(delta)
 
 
 func _update_trigger(t: Dictionary, delta: float, eye: Vector3, night: float) -> void:
@@ -1368,7 +1438,34 @@ func _update_trigger(t: Dictionary, delta: float, eye: Vector3, night: float) ->
 	t["t"] -= delta
 	t["look"] -= delta
 	var asleep := night > 0.6
-	var shy := d < 2.8 and not asleep
+	var at_prey: bool = t["state"] == "hunt" or t["state"] == "prey"
+	var shy := d < (HUNT_SHY if at_prey else 2.8) and not asleep
+	t["hungry"] -= delta
+	if at_prey and (shy or asleep):
+		# (it comes back to an urchin it has begun on as soon as it is left alone)
+		if t["state"] == "prey":
+			hunt.leave(t)
+			t["hungry"] = 6.0
+		else:
+			t["prey"] = {}
+			t["hungry"] = 20.0
+		t["state"] = "away" if shy else "cruise"
+		_trig_goal(t, eye if shy else null)
+		t["t"] = 12.0
+		t["look"] = 0.3
+	elif t["state"] == "prey":
+		if hunt.contact(t, delta):
+			_pose_trigger(t)
+			return
+		hunt.release(t)
+		t["prey"] = {}
+		t["hungry"] = _rng.randf_range(HUNT_EVERY.x, HUNT_EVERY.y)
+		t["state"] = "cruise"
+		_trig_goal(t, null)
+		t["t"] = _rng.randf_range(15.0, 35.0)
+	elif t["state"] == "cruise" and float(t["hungry"]) <= 0.0 and hunting and not shy and not asleep and d > 3.4:
+		_trig_hunt(t, eye)
+	t["roll"] = lerpf(float(t["roll"]), 0.0, 1.0 - exp(-2.0 * delta))
 	var want_speed := 0.0
 	var want_h := 0.6
 	var want_pitch := 0.0
@@ -1400,6 +1497,20 @@ func _update_trigger(t: Dictionary, delta: float, eye: Vector3, night: float) ->
 				var fwd := to.normalized()
 				if not _trig_ok(t, Vector2(pos.x + fwd.x * 1.2, pos.z + fwd.z * 1.2)):
 					_trig_goal(t, eye if shy else null)
+		"hunt":
+			# on its way to the urchin
+			want_speed = 0.4
+			want_h = 0.35
+			if to.length() < 0.35:
+				t["state"] = "prey"
+				hunt.begin(t)
+			elif t["t"] <= 0.0 or (to.length() > 1.5 and not _trig_ok(t, Vector2(pos.x, pos.z) + Vector2(to.x, to.z).normalized() * 1.2)):
+				# (too long a way, or something in it that it keeps away from)
+				t["prey"] = {}
+				t["hungry"] = 10.0
+				t["state"] = "cruise"
+				_trig_goal(t, null)
+				t["t"] = 20.0
 		"feed":
 			want_h = 0.3
 			want_pitch = -0.95
@@ -1442,10 +1553,31 @@ func _update_trigger(t: Dictionary, delta: float, eye: Vector3, night: float) ->
 	_pose_trigger(t)
 
 
+## Goes for an urchin: the one it was driven from, if it lies there still, or another.
+func _trig_hunt(t: Dictionary, eye: Vector3) -> void:
+	var prey: Dictionary = t["prey"]
+	if prey.has("loose") and (float(prey["loose"]["eaten"]) >= 0.0 or not hunt.loose.any(func(l: Dictionary) -> bool: return is_same(l, prey["loose"]))):
+		prey = {}
+	if prey.is_empty():
+		prey = hunt.choose(t, eye)
+	t["prey"] = prey
+	if prey.is_empty():
+		t["hungry"] = 4.0          # (none in reach from here: again from somewhere else)
+		return
+	t["state"] = "hunt"
+	t["target"] = prey["stand"]
+	t["t"] = 40.0
+
+
+## (for the tests) The fish number i goes for an urchin as soon as it can.
+func hunt_now(i: int) -> void:
+	triggers[i]["hungry"] = 0.0
+
+
 func trigger_report() -> Array:
 	var out: Array = []
 	for t: Dictionary in triggers:
-		out.append({"species": "titan" if t["species"] == 5 else "clown", "home": t["home"], "at": t["pos"], "state": t["state"], "fed": t["feeds"],
+		out.append({"species": "titan" if t["species"] == 5 else "clown", "home": t["home"], "at": t["pos"], "state": t["state"], "stage": (t["prey"] as Dictionary).get("stage", ""), "fed": t["feeds"],
 			"nearest a swimmer has been (m)": t["nearest"], "fastest (m/s)": t["fastest"]})
 	return out
 
@@ -1471,6 +1603,9 @@ func trigger_soak(seconds := 1800.0, swimmer := 0) -> Dictionary:
 			if swimmer == 1:
 				eye = Vector3(home.x + cos(s * dt * 0.03) * 3.0, float(_ls.ground(home.x, home.y)) + 1.2, home.y + sin(s * dt * 0.03) * 3.0)
 			_update_trigger(t, dt, eye, 0.0)
+			hunt.update(dt)
+			if t["state"] == "prey":
+				hunt.measure(t)
 			var p: Vector3 = t["pos"]
 			way += p.distance_to(last)
 			last = p
@@ -1485,4 +1620,4 @@ func trigger_soak(seconds := 1800.0, swimmer := 0) -> Dictionary:
 					astray += 1
 	_everybody = false
 	return {"samples": samples, "states": states, "swum (m)": way, "samples in a coral or the floor": in_coral, "samples at the surface": too_high,
-		"samples far from home": astray, "now": trigger_report()}
+		"samples far from home": astray, "hunt": hunt.report(), "now": trigger_report()}

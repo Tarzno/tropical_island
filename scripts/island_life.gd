@@ -39,7 +39,13 @@ func _setup() -> void:
 	ti.set_script(load("res://scripts/tide.gd"))
 	add_child(ti)
 	ti.setup(_ls)
-	# rock crabs, palm spiders, termites, the flying foxes' roost, the stream's sound
+	# the rock crabs of the granite shores, at the water's edge and in the water
+	var rc := Node3D.new()
+	rc.name = "RockCrabs"
+	rc.set_script(load("res://scripts/rock_crabs.gd"))
+	add_child(rc)
+	rc.setup(_ls, _player)
+	# palm spiders, termites, the flying foxes' roost, the stream's sound
 	var cr := Node3D.new()
 	cr.name = "Critters"
 	cr.set_script(load("res://scripts/critters.gd"))
@@ -69,6 +75,12 @@ func _setup() -> void:
 	we.set_script(load("res://scripts/weather.gd"))
 	add_child(we)
 	we.setup(_ls, _player)
+	# what drips from the leaves and the rims of the boulders, in the rain and after it
+	var ld := Node3D.new()
+	ld.name = "LeafDrips"
+	ld.set_script(load("res://scripts/leaf_drips.gd"))
+	add_child(ld)
+	ld.setup(_ls, _player, we)
 	# bubbles under water: around the mask, from the swimmer's strokes, from the seagrass in the sun
 	var bu := Node3D.new()
 	bu.name = "Bubbles"
@@ -94,6 +106,12 @@ func _setup() -> void:
 	sl.set_script(load("res://scripts/small_land.gd"))
 	add_child(sl)
 	sl.setup(_ls, _player)
+	# cockroaches on the forest floor and the trunks at night
+	var co := Node3D.new()
+	co.name = "Cockroaches"
+	co.set_script(load("res://scripts/cockroaches.gd"))
+	add_child(co)
+	co.setup(sl, _ls, _player)
 	# life in the tide pools of the east headland: rockskippers, urchins, a sea star, nerites
 	var pl := Node3D.new()
 	pl.name = "PoolLife"
@@ -163,11 +181,12 @@ func _ray_down(p: Vector3, from_h := 6.0) -> Dictionary:
 ##
 ## Gait: a slow walk in diagonal pairs (left fore with right hind), each foot on the ground for
 ## most of the stride. The feet are placed on the ground and the two-part legs (upper leg and
-## lower leg, see tools/assets4.py) are bent to reach them, so planted feet do not slide and the
+## lower leg, see tools/tortoise_body.py) are bent to reach them, so planted feet do not slide and the
 ## legs fold under the shell when the tortoise pulls in. Lengths are in model units (x "size").
 const T_UPPER := 0.17     # shoulder/hip to elbow/knee
 const T_LOWER := 0.145    # elbow/knee to the middle of the foot
 const T_FOOT := 0.075     # height of the middle of the foot when it stands on the ground
+const T_NECK := 0.115     # length of each of the three parts of the neck
 const T_DUTY := 0.78      # share of the stride a foot stays planted
 const T_STEP := 0.24      # ground a planted foot covers under the body at a full walking pace
 const T_LEGS := {"TortLegFL": 0.0, "TortLegBR": 0.08, "TortLegFR": 0.5, "TortLegBL": 0.58}   # touch-down in the stride
@@ -177,9 +196,6 @@ var _t_home := Vector3.ZERO   # the middle of their patch of grass
 
 
 func _setup_tortoises() -> void:
-	var scene := load("res://assets/models/tortoise.glb") as PackedScene
-	if scene == null:
-		return
 	# home: a grassy spot on the open ridge a little way up from the beach
 	var trail: PackedVector2Array = _ls._trail
 	var home := Vector2(-60.0, 22.0)
@@ -195,24 +211,21 @@ func _setup_tortoises() -> void:
 		var node := Node3D.new()
 		node.name = "Tortoise%d" % _torts.size()
 		add_child(node)
-		var m := scene.instantiate() as Node3D
-		node.add_child(m)
 		node.scale = Vector3.ONE * size
-		get_parent()._apply_materials(m)
 		var parts := {}
-		for n in ["TortShell", "TortBody", "TortNeck1", "TortNeck2", "TortNeck3", "TortHead",
-				"TortLegFL", "TortLegFR", "TortLegBL", "TortLegBR", "TortShinFL", "TortShinFR", "TortShinBL", "TortShinBR"]:
-			var part := m.find_child(n, true, false) as Node3D
-			if part:
-				parts[n] = part
-				parts[n + "_rest"] = part.transform
-		if size < 1.0 and parts.has("TortShell"):
-			# her shell: a little paler and more worn than his
-			var shell := parts["TortShell"] as MeshInstance3D
-			var sm := (get_parent().get_material("TortShell") as ShaderMaterial).duplicate() as ShaderMaterial
-			sm.set_shader_parameter("base_color", Color(0.19, 0.15, 0.105))
-			sm.set_shader_parameter("worn_color", Color(0.47, 0.42, 0.34))
-			shell.set_surface_override_material(0, sm)
+		# each has a shell of its own (tools/tortoise_shell.py): his in high cushions, dark; hers
+		# smoother, more worn and a little paler. The skin bends over a skeleton.
+		var k := _torts.size()
+		var shell := MeshInstance3D.new()
+		shell.name = "TortShell"
+		shell.mesh = tortoise_shell(k)
+		shell.set_surface_override_material(0, tortoise_shell_material(k))
+		node.add_child(shell)
+		var skel := tortoise_body(k)
+		node.add_child(skel)
+		for i in skel.get_bone_count():
+			parts[skel.get_bone_name(i)] = i
+			parts[skel.get_bone_name(i) + "_rest"] = skel.get_bone_rest(i)
 		# the shell is solid: you walk around a 250 kg tortoise, not through it
 		var body := AnimatableBody3D.new()
 		body.sync_to_physics = false
@@ -237,7 +250,7 @@ func _setup_tortoises() -> void:
 		munch.pitch_scale = 1.0 if size >= 1.0 else 1.12
 		node.add_child(munch)
 		munch.position = Vector3(0, 0.15, -0.9)
-		var t := {"node": node, "body": body, "parts": parts, "munch": munch, "size": size,
+		var t := {"node": node, "body": body, "shell": shell, "skel": skel, "parts": parts, "munch": munch, "size": size,
 			"state": "graze", "timer": _rng.randf_range(5.0, 20.0), "target": Vector3.ZERO, "yaw": _rng.randf() * TAU,
 			"withdraw": 0.0, "head_yaw": 0.0, "head_pitch": -0.5, "speed": 0.0,
 			"phase": _rng.randf(), "step": T_STEP * 0.35, "short": false, "graze_left": 10.0,
@@ -249,6 +262,50 @@ func _setup_tortoises() -> void:
 		node.global_position = start
 		t["target"] = start
 		_torts.append(t)
+
+
+## The mesh of a shell (0 his, 1 hers).
+static func tortoise_shell(k: int) -> Mesh:
+	var scene := (load("res://assets/models/tortoise_shells.glb") as PackedScene).instantiate()
+	var mesh := (scene.find_child("TortShell%d" % k, true, false) as MeshInstance3D).mesh
+	scene.free()
+	return mesh
+
+
+static func tortoise_shell_material(k: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/tortoise_shell.gdshader")
+	m.set_shader_parameter("normal_map", load("res://assets/textures/tortoise_shell%d_normal.png" % k))
+	m.set_shader_parameter("mask_map", load("res://assets/textures/tortoise_shell%d_mask.png" % k))
+	if k == 1:
+		m.set_shader_parameter("base_color", Color(0.29, 0.272, 0.25))
+		m.set_shader_parameter("horn_color", Color(0.47, 0.43, 0.375))
+	return m
+
+
+## The skin of neck, head, legs, body and tail on its skeleton (tools/tortoise_body.py). The bones all
+## hang from the root, so a bone's pose is its place in the tortoise's own axes.
+static func tortoise_body(k: int) -> Skeleton3D:
+	var scene := (load("res://assets/models/tortoise_body.glb") as PackedScene).instantiate()
+	var skel := scene.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	skel.owner = null
+	skel.get_parent().remove_child(skel)
+	for c in skel.find_children("*", "MeshInstance3D", true, false):
+		c.owner = null
+		(c as MeshInstance3D).set_surface_override_material(0, tortoise_skin_material(k))
+	scene.free()
+	return skel
+
+
+static func tortoise_skin_material(k: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/tortoise_skin.gdshader")
+	m.set_shader_parameter("normal_map", load("res://assets/textures/tortoise_skin_normal.png"))
+	m.set_shader_parameter("mask_map", load("res://assets/textures/tortoise_skin_mask.png"))
+	if k == 1:
+		m.set_shader_parameter("skin_color", Color(0.45, 0.415, 0.375))
+		m.set_shader_parameter("plate_color", Color(0.37, 0.36, 0.345))
+	return m
 
 
 func _slope(q: Vector2) -> float:
@@ -319,11 +376,11 @@ func _graze(t: Dictionary, delta: float) -> void:
 	var yaw := side * 0.5
 	var rate := 2.5
 	if bt < 1.2:
-		pitch = -0.64
+		pitch = -0.53
 		yaw = side
 		rate = 2.2
 	elif bt < 1.45:
-		pitch = -0.46
+		pitch = -0.4
 		yaw = side + (0.25 if side < 0.0 else -0.25)
 		rate = 13.0
 	else:
@@ -448,16 +505,17 @@ func _update_tortoise(t: Dictionary, delta: float) -> void:
 	node.basis = ground_basis.scaled(Vector3.ONE * size)
 	var drop := w * 0.17
 	var lift_body := Vector3(0, bob + breath - drop, 0)
-	for part in ["TortShell", "TortBody"]:
-		if parts.has(part):
-			var r: Transform3D = parts[part + "_rest"]
-			parts[part].transform = Transform3D(rocking * r.basis, rocking * r.origin + lift_body)
+	var skel: Skeleton3D = t["skel"]
+	var trunk := Transform3D(rocking, lift_body)
+	(t["shell"] as Node3D).transform = trunk
+	skel.set_bone_pose(parts["TortBody"], trunk)
+	# the tail hangs to one side and swings a little behind the hips; hers is the shorter one
+	var tail := trunk * (parts["TortTail_rest"] as Transform3D)
+	skel.set_bone_pose(parts["TortTail"], tail * Transform3D((Basis(Vector3.UP, 0.12 + sway * 4.0 + 0.9 * w) * Basis(Vector3.RIGHT, -0.45 * w)).scaled(Vector3.ONE * (1.0 if size >= 1.0 else 0.72)), Vector3.ZERO))
 	# legs: each foot is planted for most of the stride while the body passes over it, then lifted
 	# and brought forward; in a turn every foot follows its own arc around the body. Pulled in, the
 	# feet are drawn under the shell and the legs fold.
 	for leg in T_LEGS:
-		if not parts.has(leg):
-			continue
 		var r: Transform3D = parts[leg + "_rest"]
 		var hind: bool = r.origin.z > 0.0
 		var u := fposmod(phase - float(T_LEGS[leg]), 1.0)   # 0 at touch-down
@@ -468,18 +526,16 @@ func _update_tortoise(t: Dictionary, delta: float) -> void:
 			sw = -cos(PI * s)
 			lift = sin(PI * s)
 		# the way the ground moves under this hip (forward speed plus the turn), as a share of the stride
-		var k := Vector2.ZERO
+		# (it changes gradually: a sudden new direction would shift the standing foot)
+		var k: Vector2 = t.get(leg, Vector2(0, -1))
 		if drive > 0.004:
-			k = Vector2(yaw_rate * r.origin.z * size, -(speed + yaw_rate * r.origin.x * size)) / drive
-			if k.length() > 1.0:
-				k = k.normalized()
+			var way := Vector2(yaw_rate * r.origin.z * size, -(speed + yaw_rate * r.origin.x * size)) / drive
+			k = k.move_toward(way.limit_length(1.0), delta * 0.8)
 			t[leg] = k
-		else:
-			k = t.get(leg, Vector2(0, -1))
 		var side := signf(r.origin.x)
 		var stand := Vector3(r.origin.x + side * 0.035, T_FOOT, r.origin.z + (0.03 if hind else -0.02))
 		var foot := stand + Vector3(k.x, 0, k.y) * (sw * 0.5 * step) + Vector3(0, lift * 0.05 * k.length(), 0)
-		foot = foot.lerp(Vector3(r.origin.x * 0.8, T_FOOT, r.origin.z * 0.86), w)
+		foot = foot.lerp(Vector3(r.origin.x * 0.8, T_FOOT + 0.017, r.origin.z * 0.86), w)
 		var hip: Vector3 = rocking * r.origin + lift_body
 		# two-bone reach: lean the leg sideways to the foot, then bend it (knees forward, elbows back)
 		var v := foot - hip
@@ -488,33 +544,38 @@ func _update_tortoise(t: Dictionary, delta: float) -> void:
 		var a1 := acos(clampf((T_UPPER * T_UPPER + d * d - T_LOWER * T_LOWER) / (2.0 * T_UPPER * d), -1.0, 1.0))
 		var a2 := acos(clampf((T_UPPER * T_UPPER + T_LOWER * T_LOWER - d * d) / (2.0 * T_UPPER * T_LOWER), -1.0, 1.0))
 		var bend := 1.0 if hind else -1.0
-		parts[leg].transform = Transform3D(Basis(Vector3.BACK, atan2(v.x, -v.y)) * Basis(Vector3.RIGHT, atan2(-v.z, down) + bend * a1), hip)
-		var shin: String = leg.replace("Leg", "Shin")
-		if parts.has(shin):
-			parts[shin].transform = Transform3D(Basis(Vector3.RIGHT, -bend * (PI - a2)), (parts[shin + "_rest"] as Transform3D).origin)
-	# neck and head: a chain of three neck parts and the head (tools/assets4.py). It curves down to
+		var upper := Transform3D(Basis(Vector3.BACK, atan2(v.x, -v.y)) * Basis(Vector3.RIGHT, atan2(-v.z, down) + bend * a1), hip)
+		var lower := upper * Transform3D(Basis(Vector3.RIGHT, -bend * (PI - a2)), Vector3(0, -T_UPPER, 0))
+		skel.set_bone_pose(parts[leg], upper)
+		skel.set_bone_pose(parts[leg.replace("Leg", "Shin")], lower)
+		# the sole lies flat while the foot stands; lifted, the claws hang and trail
+		skel.set_bone_pose(parts[leg.replace("Leg", "Foot")], Transform3D(Basis(Vector3.UP, k.x * sw * 0.15) * Basis(Vector3.RIGHT, -0.4 * lift * k.length()), lower * Vector3(0, -T_LOWER, 0)))
+	# neck and head: a chain of three neck parts and the head (tools/tortoise_body.py). It curves down to
 	# the grass, arches forward when walking, stretches up to look around, and folds into an S
 	# inside the shell when the head is pulled in.
-	if parts.has("TortNeck1"):
-		var p: float = float(t["head_pitch"]) - nod * 2.0
-		# angles of the parts against the horizontal, from the shell outward, and of the head
-		var c1 := 0.56 * p + 0.14
-		var c2 := 1.03 * p + 0.04
-		var c3 := 1.4 * p - 0.08
-		var ch := 1.17 * p if p < 0.0 else 0.15 * p
-		# pulled in: back and up, forward again, the head level in the opening of the shell
-		c1 = lerpf(c1, 2.3, w)
-		c2 = lerpf(c2, -0.25, w)
-		c3 = lerpf(c3, 0.0, w)
-		ch = lerpf(ch, 0.05, w)
-		var yaw: float = (float(t["head_yaw"]) - sway * 1.3) * (1.0 - w)
-		var r: Transform3D = parts["TortNeck1_rest"]
-		parts["TortNeck1"].transform = Transform3D(rocking * r.basis * Basis(Vector3.UP, yaw * 0.4) * Basis(Vector3.RIGHT, c1),
-			rocking * r.origin + Vector3(0, bob - drop * 0.6 + breath, 0.2 * w - breath * 1.5))
-		for joint in [["TortNeck2", c2 - c1, 0.3], ["TortNeck3", c3 - c2, 0.3], ["TortHead", ch - c3, 0.0]]:
-			if parts.has(joint[0]):
-				parts[joint[0]].transform = Transform3D(Basis(Vector3.UP, yaw * float(joint[2])) * Basis(Vector3.RIGHT, joint[1]),
-					(parts[joint[0] + "_rest"] as Transform3D).origin)
+	var p: float = float(t["head_pitch"]) - nod * 2.0
+	# angles of the parts against the horizontal, from the shell outward, and of the head
+	# (looking up, the neck first runs out under the rim of the shell, then rises)
+	var c1 := 0.56 * minf(p, 0.0) + 0.14
+	var c2 := (1.03 if p < 0.0 else 0.95) * p + 0.04
+	var c3 := 1.4 * p - 0.08
+	var ch := 1.17 * p if p < 0.0 else 0.15 * p
+	# pulled in: back and up, forward again, the head level in the opening of the shell
+	# (first the head comes down level, under the rim; then the neck folds)
+	var level := smoothstep(0.0, 0.3, w)
+	var fold := smoothstep(0.2, 1.0, w)
+	var dip := 0.75 * sin(PI * fold)
+	c1 = lerpf(lerpf(c1, 0.0, level), 2.75, fold)
+	c2 = lerpf(lerpf(c2, -0.1, level), -0.2, fold) - dip
+	c3 = lerpf(lerpf(c3, -0.15, level), -0.1, fold) - dip
+	ch = lerpf(lerpf(ch, -0.05, level), 0.0, fold) - dip * 0.3
+	var yaw: float = (float(t["head_yaw"]) - sway * 1.3) * (1.0 - w)
+	var at := Transform3D(rocking * Basis(Vector3.UP, yaw * 0.4) * Basis(Vector3.RIGHT, c1),
+		rocking * (parts["TortNeck1_rest"] as Transform3D).origin + Vector3(0, bob - drop + breath, 0.2 * w - breath * 1.5))
+	skel.set_bone_pose(parts["TortNeck1"], at)
+	for joint in [["TortNeck2", c2 - c1, 0.3], ["TortNeck3", c3 - c2, 0.3], ["TortHead", ch - c3, 0.0]]:
+		at *= Transform3D(Basis(Vector3.UP, yaw * float(joint[2])) * Basis(Vector3.RIGHT, joint[1]), Vector3(0, 0, -T_NECK))
+		skel.set_bone_pose(parts[joint[0]], at)
 	# munching sound while grazing
 	var munch: AudioStreamPlayer3D = t["munch"]
 	var grazing: bool = t["state"] == "graze" and w < 0.05 and dist < 16.0

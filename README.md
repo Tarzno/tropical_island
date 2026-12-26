@@ -55,7 +55,7 @@ Each of these has a key for the days you would rather choose: <kbd>T</kbd> the t
 day, <kbd>M</kbd> the moon, <kbd>G</kbd> the tide, <kbd>N</kbd> rain, <kbd>B</kbd> the
 glowing sea.
 
-## Ninety-one plants and animals
+## Ninety-four plants and animals
 
 <p align="center">
   <img src="docs/readme/guide.webp" width="100%" alt="Twelve of them: Aldabra giant tortoise, white-tailed tropicbird, coco de mer, day gecko, green turtle, reef manta ray, Moorish idol, lionfish, horned ghost crab, Seychelles pitcher plant, blacktip reef shark, moon jellyfish.">
@@ -64,7 +64,8 @@ glowing sea.
 Every one of them lives in the Seychelles, and stands, crawls, flies or swims where it
 does there: giant tortoises grazing on the ridge, tropicbirds about the granite, a seabird
 colony loud on the southern headland, pitcher plants on the slabs below the summit, a
-hawksbill that comes up the beach to nest by day.
+hawksbill that comes up the beach to nest by day. New in version 1.1: a red snapper, cleaner
+wrasses, and cockroaches after dusk; [what else is new](docs/release-notes-1.1.md).
 
 The **[manual](manual/Tropical%20Island%20-%20Manual.pdf)** is a field guide to all of
 them: 28 pages, a picture of each taken in the game, where to look, and a box to tick.
@@ -87,7 +88,7 @@ them: 28 pages, a picture of each taken in the game, where to look, and a box to
 ## Get it
 
 **[Download the disk image](../../releases/latest)** (for a Mac with Apple silicon and
-macOS 11 or later; about 320 MB), open it and drag the island onto
+macOS 11 or later; about 390 MB), open it and drag the island onto
 Applications. The manual lies beside it, and inside the app under *Help › Manual*.
 
 The app is not notarized by Apple, so macOS refuses the first start. Allow it once in
@@ -101,18 +102,19 @@ has the rest: building the app, the manual and the disk image, and where things 
 
 ## How it was made
 
-Idea and direction by Hanno Teeling. Concept extension and initial implementation by
+Idea and direction by Tarzno. Concept extension and initial implementation by
 Claude Opus 5.5. Further substantial extension and refinement by Claude Fable 5.2.
 
 It began as a Blender animation of a single beach and grew, a wish at a time, into an
 island. The engine is [Godot](https://godotengine.org) 4.7.2. The terrain, the trees and
 the first animals were grown by Python scripts in Blender; everything since is built in code
-as the game starts. Textures and the icon were made with Z Image Turbo, the sounds with
-Stable Audio 3. Every picture on this page was taken in the game.
+as the game starts. Textures and the icon were made with Z Image Turbo and Comfy Tatami, the
+sounds with Stable Audio 3; the stars are those of the Hipparcos catalog, by way of
+[d3-celestial](https://github.com/ofrohn/d3-celestial). Every picture on this page was taken in the game.
 
 ## License
 
-Tropical Island © 2026 Hanno Teeling is licensed under
+Tropical Island © 2026 Tarzno is licensed under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (see [`LICENSE`](LICENSE)):
 you are welcome to copy, fork and change it, as long as you give credit, do not use it
 commercially, and pass on what you make of it under the same license. Godot Engine and its

@@ -6,7 +6,8 @@ extends SceneTree
 ##   <what>: tiger_shark (species 0), blacktip_shark (2), eagle_ray (1): any function of
 ##           sea_models.gd that returns a mesh, drawn with sea_creature.gdshader (phase, amp, bend:
 ##           its swimming pose);
-##           turtle (0 green, 1 hawksbill); crab (then: gait stride lift tuck); lizard (0 skink,
+##           turtle (0 green, 1 hawksbill); crab (then: gait stride lift tuck);
+##           rock_crab (tone as <species>; then: gait reach low feed young); lizard (0 skink,
 ##           1 gecko); mudskipper; frog; bird (then the kind as <species>: tropicbird, turnstone,
 ##           crab_plover, heron; and "fly" after the file name for the flying bird);
 ##           reef <name> <out.png> [four numbers] [distance]: the reef's characters
@@ -157,6 +158,12 @@ func _initialize() -> void:
 				custom = Color((1.0 if what.ends_with("1") else 0.0) / 255.0, 0.2, 0.6, 0.5)
 				sc = 0.11 / 3.6
 				r = 0.3
+			"wrasse":
+				mesh = RM.cleaner_wrasse()
+				mat.shader = load("res://shaders/reef_fish.gdshader")
+				custom = Color(3.0 / 255.0, 0.2, 0.3, 0.5)
+				sc = 0.09 / 3.6
+				r = 0.2
 			"lionfish":
 				mesh = RM.lionfish()
 				mat.shader = load("res://shaders/reef_fish.gdshader")
@@ -340,6 +347,85 @@ func _initialize() -> void:
 		_cam.near = 0.002
 		root.add_child(_cam)
 		_cam.make_current()
+		return
+	if _args[0] == "tortoise_body":
+		# tortoise_body <0 his, 1 hers> <out.png>: the skin in its resting pose, neck stretched out;
+		# with "head" or "legs" after the file name, that from close by
+		var life = load("res://scripts/island_life.gd")
+		var rig := Node3D.new()
+		root.add_child(rig)
+		rig.add_child(life.tortoise_body(int(_args[1])))
+		var close := _args[3] if _args.size() > 3 else ""
+		if close == "":
+			var sh := MeshInstance3D.new()
+			sh.mesh = life.tortoise_shell(int(_args[1]))
+			sh.material_override = life.tortoise_shell_material(int(_args[1]))
+			rig.add_child(sh)
+			rig.position = Vector3(0, -0.4, 0.2)
+			_views = [[Vector3(2.6, 0.1, 0), "side"], [Vector3(0.01, 2.6, 0), "top"], [Vector3(0.01, -2.6, 0), "below"], [Vector3(1.5, 0.3, -1.8), "front"], [Vector3(-1.4, 0.3, 1.9), "rear"], [Vector3(0.0, 0.0, -2.6), "head-on"]]
+		elif close == "head":
+			rig.position = Vector3(0, -0.33, 0.84)
+			_views = [[Vector3(0.75, 0.05, 0), "side"], [Vector3(0.01, 0.75, 0), "top"], [Vector3(0.01, -0.75, 0), "below"], [Vector3(0.42, 0.2, -0.55), "front"], [Vector3(-0.5, 0.3, 0.45), "rear"], [Vector3(0.0, 0.05, -0.75), "head-on"]]
+		else:
+			rig.position = Vector3(-0.25, -0.17, 0.3)
+			_views = [[Vector3(1.0, 0.1, 0), "side"], [Vector3(0.5, 0.2, -0.9), "3/4"], [Vector3(0.05, 0.02, -1.0), "front"], [Vector3(1.0, 0.15, 0.95), "hind"], [Vector3(-0.3, 0.1, 1.5), "rear"], [Vector3(0.35, -0.05, -0.45), "foot"]]
+		_cam = Camera3D.new()
+		_cam.fov = 34
+		_cam.near = 0.02
+		root.add_child(_cam)
+		_cam.make_current()
+		return
+	if _args[0] == "tortoise_shell":
+		# tortoise_shell <0 his, 1 hers> <out.png>
+		var life = load("res://scripts/island_life.gd")
+		_mi = MeshInstance3D.new()
+		_mi.mesh = life.tortoise_shell(int(_args[1]))
+		_mi.material_override = life.tortoise_shell_material(int(_args[1]))
+		_mi.position.y = -0.5
+		root.add_child(_mi)
+		_views = [[Vector3(2.6, 0.3, 0), "side"], [Vector3(0.01, 2.6, 0), "top"], [Vector3(0.01, -2.6, 0), "below"], [Vector3(1.5, 1.0, -1.8), "front"], [Vector3(-1.4, 0.8, 1.9), "rear"], [Vector3(0.0, 0.3, -2.4), "head-on"]]
+		_cam = Camera3D.new()
+		_cam.fov = 30
+		root.add_child(_cam)
+		_cam.make_current()
+		return
+	if _args[0] == "cockroach":
+		# cockroach 0 <out.png> [gait stride]
+		_mi = MeshInstance3D.new()
+		_mi.mesh = load("res://scripts/cockroach_model.gd").cockroach()
+		var km := ShaderMaterial.new()
+		km.shader = load("res://shaders/cockroach.gdshader")
+		_mi.material_override = km
+		root.add_child(_mi)
+		_mi.set_instance_shader_parameter("gait", float(_args[3]) if _args.size() > 3 else 0.0)
+		_mi.set_instance_shader_parameter("stride", float(_args[4]) if _args.size() > 4 else 0.0)
+		_views = [[Vector3(0.12, 0.012, 0.0), "side"], [Vector3(0.0002, 0.13, -0.01), "top"], [Vector3(0.0, 0.02, -0.12), "head-on"], [Vector3(0.06, 0.05, -0.085), "front"], [Vector3(-0.06, 0.045, 0.08), "rear"], [Vector3(0.05, 0.03, -0.03), "close"]]
+		_cam = Camera3D.new()
+		_cam.fov = 38
+		_cam.near = 0.002
+		root.add_child(_cam)
+		_cam.make_current()
+		print("aabb ", _mi.mesh.get_aabb(), " triangles ", _mi.mesh.surface_get_array_len(0) / 3)
+		return
+	if _args[0] == "rock_crab":
+		# rock_crab <tone 0..1> <out.png> [gait reach low feed young]
+		_mi = MeshInstance3D.new()
+		_mi.mesh = load("res://scripts/rock_crab_model.gd").crab()
+		var rm := ShaderMaterial.new()
+		rm.shader = load("res://shaders/rock_crab.gdshader")
+		_mi.material_override = rm
+		root.add_child(_mi)
+		_mi.set_instance_shader_parameter("tone", float(_args[1]))
+		var names := ["gait", "reach", "low", "feed", "young"]
+		for i in names.size():
+			_mi.set_instance_shader_parameter(names[i], float(_args[i + 3]) if _args.size() > i + 3 else (0.3 if names[i] == "low" else 0.0))
+		_views = [[Vector3(0.0, 0.07, 0.3), "front"], [Vector3(0.0005, 0.33, 0), "top"], [Vector3(0.32, 0.04, 0.0), "side"], [Vector3(0.17, 0.16, 0.2), "3/4"], [Vector3(-0.17, 0.12, -0.22), "rear"], [Vector3(0.1, 0.05, 0.14), "close"]]
+		_cam = Camera3D.new()
+		_cam.fov = 38
+		_cam.near = 0.005
+		root.add_child(_cam)
+		_cam.make_current()
+		print("aabb ", _mi.mesh.get_aabb(), " triangles ", _mi.mesh.surface_get_array_len(0) / 3)
 		return
 	if _args[0] == "crab":
 		_mi = MeshInstance3D.new()

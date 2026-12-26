@@ -71,6 +71,29 @@ static func anemonefish() -> ArrayMesh:
 	return st.commit()
 
 
+## The bluestreak cleaner wrasse: slender, a small pointed snout, one low fin along the back, the tail cut
+## off straight. `shaders/reef_fish.gdshader` paints it as species 3 (UV and COLOR as above).
+static func cleaner_wrasse() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	SM._trunk(st, [
+		[0.0, 0.004, 0.004, -0.004, 0.0], [0.012, 0.045, 0.05, -0.05, 0.0], [0.05, 0.1, 0.14, -0.13, 0.0],
+		[0.12, 0.155, 0.25, -0.24, 0.0], [0.22, 0.185, 0.33, -0.33, 0.0], [0.36, 0.185, 0.36, -0.37, 0.0],
+		[0.5, 0.165, 0.34, -0.35, 0.0], [0.63, 0.13, 0.29, -0.3, 0.0], [0.74, 0.09, 0.23, -0.23, 0.0],
+		[0.82, 0.05, 0.19, -0.19, 0.0], [0.85, 0.012, 0.185, -0.185, 0.0]], 12, 2, 1.0)
+	SM._fin(st, SM._mid([[0.24, 0.31], [0.32, 0.43], [0.46, 0.46], [0.6, 0.43], [0.7, 0.38], [0.765, 0.24]]),
+		SM._mid([[0.25, 0.3], [0.36, 0.34], [0.48, 0.33], [0.6, 0.28], [0.7, 0.23], [0.765, 0.2]]), 0.02, -1.0)
+	SM._fin(st, SM._mid([[0.5, -0.33], [0.57, -0.42], [0.68, -0.38], [0.765, -0.24]]),
+		SM._mid([[0.5, -0.32], [0.58, -0.29], [0.68, -0.24], [0.765, -0.2]]), 0.02, 2.0, -1.0)
+	SM._fin(st, SM._mid([[0.83, 0.18], [0.89, 0.24], [0.95, 0.28], [0.995, 0.29]]),
+		SM._mid([[0.83, -0.18], [0.89, -0.24], [0.95, -0.28], [0.995, -0.29]]), 0.02, -1.0)
+	for side in [1.0, -1.0]:
+		SM._fin(st, SM._pair([[0.175, 0.0, 0.235], [0.36, 0.06, 0.28], [0.52, 0.03, 0.34]], side),
+			SM._pair([[0.175, -0.14, 0.245], [0.34, -0.14, 0.31], [0.51, -0.02, 0.35]], side), 0.012, 2.0, -1.0)
+		SM._ball(st, Vector3(0.118 * side, 0.055, _z(0.078)), Vector3(0.02, 0.05, 0.05), Color(0, 0, 0, 0))
+	return st.commit()
+
+
 # ------------------------------------------------------------------ sea anemones
 ## What shaders/anemone.gdshader reads: UV.y = how far up its tentacle a vertex is (0 on the
 ## disc and the column: they do not sway), UV.x = the tentacle's own phase; COLOR.rgb = a shade

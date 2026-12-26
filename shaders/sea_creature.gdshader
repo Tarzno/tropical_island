@@ -6,7 +6,7 @@ global uniform float world_time;
 // Tiger shark (species 0), spotted eagle ray (species 1), blacktip reef shark (species 2), manta
 // ray (species 3), giant grouper (species 4), titan triggerfish (5), clown triggerfish (6),
 // spinner dolphin (7: seen far off only; the script moves it as a whole), great barracuda (8),
-// Moorish idol (9).
+// Moorish idol (9), two-spot red snapper (10).
 // The meshes are built in scripts/sea_models.gd: forward = -Z, up = +Y. Instance uniforms drive
 // the swimming motion.
 // Sharks: UV.x = place along the body (0 snout .. 1 tail tip), UV.y = the way around the trunk
@@ -20,6 +20,7 @@ uniform int species = 0;
 instance uniform float phase = 0.0;      // swim cycle (radians, advanced by the script)
 instance uniform float amp = 1.0;        // stroke strength
 instance uniform float bend = 0.0;       // turning: the body lies along the curve
+instance uniform float two_spots = 0.0;  // snapper: 1 the silver spots of the younger ones
 
 varying vec3 o_pos;
 varying vec3 o_nrm;
@@ -100,6 +101,18 @@ void vertex() {
 		float sd = sign(VERTEX.x);
 		VERTEX.z += sin(world_time * 6.5 + sd * 0.9) * 0.035 * fin;
 		VERTEX.y += cos(world_time * 6.5 + sd * 0.9) * 0.05 * fin;
+	} else if (species == 10) {
+		// snapper: a strong swimmer, the wave in the hind half; gliding it holds itself with
+		// its breast fins
+		float t = UV.x;
+		float env = 0.012 - 0.09 * t + 0.29 * t * t;
+		VERTEX.x += sin(phase - t * 5.2) * amp * env;
+		float dt = t - 0.42;
+		VERTEX.x += bend * dt * dt;
+		float fin = step(UV.y, -0.5) * smoothstep(0.23, 0.44, abs(o_pos.x));
+		float sd = sign(o_pos.x);
+		VERTEX.z += sin(world_time * 2.6 + sd * 0.8) * 0.05 * fin;
+		VERTEX.y += cos(world_time * 2.6 + sd * 0.8) * 0.05 * fin;
 	} else if (species >= 5) {
 		// triggerfish: the body is stiff; waves run back along the fin on the back and the
 		// fin below, which is how it swims (the tail only helps in a hurry: `bend`)
@@ -317,6 +330,59 @@ void fragment() {
 			c = mix(c, vec3(0.7, 0.6, 0.2), smoothstep(0.2, 0.42, abs(o_pos.x)));
 		}
 		rough = 0.4;
+		spec = 0.4;
+	} else if (species == 10) {
+		// two-spot red snapper: dark red-brown above, red on the flanks, paler and pinkish
+		// below; every scale with a dusky middle, in rows that run along the body as faint
+		// stripes; a dark groove from the nostril to the eye; the fins dusky toward their
+		// edges. The younger ones have two silver spots on the back under its fin
+		vec3 back_r = vec3(0.07, 0.013, 0.0105);
+		vec3 flank = vec3(0.235, 0.037, 0.025);
+		vec3 belly = vec3(0.45, 0.15, 0.11);
+		if (UV.y >= 0.0) {
+			float u = UV.x;
+			float hi = o_pos.y;
+			c = mix(belly, flank, smoothstep(-0.55, -0.05, hi));
+			c = mix(c, back_r, smoothstep(0.05, 0.5, hi));
+			// scales: rows of rounded tiles, each row half a scale on from the last (none on the snout)
+			vec2 g = vec2(o_pos.z * 17.0, hi * 17.0 - o_pos.z * 1.2);
+			g.x += 0.5 * mod(floor(g.y), 2.0);
+			vec2 f = fract(g) - vec2(0.62, 0.5);
+			float far_off = 1.0 - smoothstep(0.25, 0.7, fwidth(hi) * 17.0);
+			float on = smoothstep(0.15, 0.2, u);
+			float tile = 1.0 - smoothstep(0.2, 0.55, length(f * vec2(0.9, 1.0)));
+			c *= 1.0 + on * mix(0.0, 0.32 - 0.5 * tile, far_off);
+			c *= 1.0 - 0.16 * on * (0.5 + 0.5 * cos(g.y * 6.2831));
+			// the head: smoother and darker on top; groove, mouth, the edge of the gill cover
+			c = mix(c, back_r * 1.25, (1.0 - on) * smoothstep(-0.12, 0.2, hi) * 0.75);
+			float groove = (1.0 - smoothstep(0.008, 0.022, abs(hi - (0.0 + (u - 0.045) * 1.2)))) * smoothstep(0.035, 0.05, u) * (1.0 - smoothstep(0.098, 0.106, u));
+			float mouth = (1.0 - smoothstep(0.007, 0.018, abs(hi + 0.165 + u * 0.75))) * (1.0 - smoothstep(0.095, 0.105, u));
+			c = mix(c, vec3(0.02, 0.006, 0.005), max(groove * 0.8, mouth * 0.9));
+			c *= 1.0 - 0.45 * (1.0 - smoothstep(0.003, 0.01, abs(u - 0.232 - 0.035 * cos(hi * 2.6)))) * smoothstep(-0.4, -0.2, hi) * (1.0 - smoothstep(0.35, 0.5, hi));
+			c = mix(c, flank * 0.7, 1.0 - smoothstep(0.004, 0.014, u));
+			// the ring around the eye
+			c = mix(c, vec3(0.5, 0.16, 0.05), 1.0 - smoothstep(0.07, 0.085, length(vec2((u - 0.118) * 3.6, hi - 0.095))));
+			// the two spots
+			float s1 = 1.0 - smoothstep(0.045, 0.085, length(vec2((u - 0.51) * 3.6, (hi - 0.44) * 1.3)));
+			float s2 = 1.0 - smoothstep(0.035, 0.07, length(vec2((u - 0.735) * 3.6, (hi - 0.2) * 1.3)));
+			c = mix(c, vec3(0.86, 0.83, 0.8), max(s1, s2) * two_spots);
+			rough = 0.36;
+		} else {
+			c = vec3(0.26, 0.045, 0.03);
+			float edge = 0.0;
+			if (UV.x > 0.84) {
+				edge = smoothstep(0.93, 0.985, UV.x + abs(o_pos.y) * 0.03);
+			} else if (abs(o_pos.x) > 0.2) {
+				c = vec3(0.4, 0.12, 0.08);
+				edge = smoothstep(-0.2, -0.12, o_pos.y) * 0.8;
+			} else {
+				float root = o_pos.y > 0.0 ? mix(0.62, 0.3, clamp((UV.x - 0.3) / 0.45, 0.0, 1.0)) : 0.4;
+				edge = smoothstep(0.1, 0.32, abs(o_pos.y) - root);
+			}
+			c = mix(c, vec3(0.022, 0.008, 0.01), edge * 0.85);
+			c *= 0.85 + 0.15 * sin((o_pos.z * 1.0 + o_pos.y * 0.3) * 70.0);
+			rough = 0.5;
+		}
 		spec = 0.4;
 	} else if (species == 4) {
 		// giant grouper: dark olive-gray, mottled with paler blotches that run together, fine

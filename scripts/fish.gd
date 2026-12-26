@@ -2,7 +2,10 @@ extends Node3D
 ## Small schools of reef fish in the shallows near the player. Every fish steers for itself: it
 ## holds a loose place in its school, keeps clear of its neighbors and swims the way they swim,
 ## moves in bursts and glides, is rocked to and fro by the swell, and escapes a wader with a
-## fast-start. Each species has its own habits: tangs travel in a file near the bottom, sergeant
+## fast-start. What they make of a swimmer depends on how the swimmer moves: somebody who comes
+## finning along has the water to themselves some four meters around, the school parting before them and
+## closing again behind; somebody who drifts is passed at an arm's length or two; and around somebody
+## who keeps quite still for a while the sergeants gather to have a look. Each species has its own habits: tangs travel in a file near the bottom, sergeant
 ## majors (the Indo-Pacific sergeant, Abudefduf vaigiensis) mill in mid-water, parrotfish nose down to graze, chromis hang in a cloud over one spot
 ## and drop to the bottom when alarmed. They stay between the sand and the surface.
 ## A snorkeler with the face in the water hears the parrotfish bite the coral.
@@ -22,7 +25,7 @@ const Heights := preload("res://scripts/heights.gd")
 const SPECIES := [
 	["FishDisc", 0, Vector2(1.2, 1.6), Vector2i(4, 8), {"cruise": 0.5, "spread": 1.1, "align": 1.0, "level": 0.3, "len": 0.22}],    # blue tang
 	["FishDisc", 1, Vector2(0.95, 1.25), Vector2i(7, 12), {"cruise": 0.45, "spread": 1.0, "align": 1.0, "level": 0.28, "len": 0.22}],   # convict surgeonfish (it was a yellow tang, a fish of the Pacific, until 2026-11-12)
-	["FishOval", 2, Vector2(1.2, 1.6), Vector2i(8, 14), {"cruise": 0.35, "spread": 1.3, "align": 0.5, "level": 0.62, "len": 0.176}],   # Indo-Pacific sergeant (Abudefduf vaigiensis)
+	["FishOval", 2, Vector2(1.2, 1.6), Vector2i(8, 14), {"cruise": 0.35, "spread": 1.3, "align": 0.5, "level": 0.62, "len": 0.176, "curious": true}],   # Indo-Pacific sergeant (Abudefduf vaigiensis)
 	["FishLong", 3, Vector2(1.4, 2.0), Vector2i(2, 4), {"cruise": 0.35, "spread": 1.5, "align": 0.3, "level": 0.1, "len": 0.31, "graze": true}],    # parrotfish
 	["FishOval", 4, Vector2(0.6, 0.8), Vector2i(14, 24), {"cruise": 0.4, "spread": 0.75, "align": 0.4, "level": 0.5, "len": 0.176, "hover": true}], # chromis
 ]
@@ -44,6 +47,14 @@ var _crunch_players: Array[AudioStreamPlayer3D] = []
 var crunches_played := 0      # (for the tests)
 var _tide := 0.0              # the sea's level now (SeaLife has it from scripts/tide.gd)
 var _daycycle: Node
+## The one in the water: where the middle of the body is, how it moves (m/s), how long it has kept still (s)
+var _body := Vector3(1e5, 0, 0)
+var _going := Vector3.ZERO
+var _was := NO_WATER
+var _pace := 0.0
+var calm := 0.0
+## (for the tests) false: how it was until 2026-12-26, one distance for everybody
+var by_pace := true
 ## A school that is brought back to the walker is set down where it cannot be watched
 ## appearing (false: anywhere 9-22 m off, as it was until 2026-11-12: for the tests).
 var unseen_only := true
@@ -132,6 +143,67 @@ func _water_spot(around: Vector3, rmin: float, rmax: float) -> Vector3:
 			if g < -0.7 and g > -4.5 and _coral(p.x, p.z) < -90.0:
 				return Vector3(p.x, g * 0.5, p.z)
 	return NO_WATER
+
+
+## A hunter rushes past `at` (in the world): every small fish within `r` of it starts away to
+## the side, as from a wader. Gives the number that did.
+func strike(at: Vector3, r: float) -> int:
+	var p := at - Vector3(0, _tide, 0)
+	var n := 0
+	for s: Dictionary in _schools:
+		if (s["center"] as Vector3).distance_to(p) > 8.0:
+			continue
+		for f: Dictionary in s["fish"]:
+			var off: Vector3 = (f["pos"] as Vector3) - p
+			if off.length() < r and float(f["startle"]) <= 0.0:
+				var dir := Vector3(off.x, off.y * 0.4, off.z)
+				dir = dir.normalized() if dir.length() > 0.01 else Vector3.RIGHT
+				f["vel"] = dir.rotated(Vector3.UP, _rng.randf_range(-0.6, 0.6)) * _rng.randf_range(1.3, 2.0)
+				f["startle"] = _rng.randf_range(0.6, 1.1)
+				f["turn"] = 0.0 if _rng.randf() < 0.5 else 1.0
+				n += 1
+	return n
+
+
+## One of a school comes to be cleaned (scripts/cleaners.gd): the nearest fish of a quiet school whose
+## middle is within `r` of `at` (in the world) leaves it, swims to `at` and holds still there, slanted,
+## facing `yaw`. Gives the fish (its "client" says how it stands: "there" once it has come), or
+## an empty dictionary. `let_go()` sends it back; it also goes by itself if anything startles it.
+func invite(at: Vector3, yaw: float, r: float) -> Dictionary:
+	var p := at - Vector3(0, _tide, 0)
+	var best := {}
+	var best_d := r
+	for s: Dictionary in _schools:
+		var prm: Dictionary = s["prm"]
+		# (not the chromis: they stay in their cloud)
+		if prm.get("hover", false) or float(s["alarm"]) > 0.1 or float(s.get("sleep", 0.0)) > 0.05 or (s["center"] as Vector3).distance_to(p) > r:
+			continue
+		for f: Dictionary in s["fish"]:
+			var d := (f["pos"] as Vector3).distance_to(p)
+			if d < best_d and float(f["startle"]) <= 0.0 and not f.has("client"):
+				best_d = d
+				best = f
+	if not best.is_empty():
+		var pitch := _rng.randf_range(0.3, 0.6) * (1.0 if _rng.randf() < 0.75 else -1.0)      # (head up, or head down)
+		best["client"] = {"at": p, "there": false, "pose": Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)), "t": 0.0}
+	return best
+
+
+func let_go(f: Dictionary) -> void:
+	f.erase("client")
+	f["thrust"] = true
+	f["burst_t"] = 0.5
+
+
+## The middle of the school nearest to `at` (in the world) within `r`, or null.
+func school_near(at: Vector3, r: float) -> Variant:
+	var best: Variant = null
+	for s: Dictionary in _schools:
+		var c := (s["center"] as Vector3) + Vector3(0, _tide, 0)
+		if c.distance_to(at) < r:
+			r = c.distance_to(at)
+			best = c
+	return best
 
 
 ## Would a school that appeared at `p` (in this node's own measure: the sea at 0) be seen
@@ -257,6 +329,7 @@ func _process(delta: float) -> void:
 	var pp := _player.global_position - Vector3(0, _tide, 0)
 	# (in it, not on a boulder that stands in it: the feet near the surface or under it)
 	var player_in_water := _ground(pp.x, pp.z) < 0.05 and pp.y < 0.5
+	_watch(pp, player_in_water, delta)
 	var moved_any := false
 	_big = _sea.big_bodies() if _sea_knows and _sea.has_method("big_bodies") else []
 	for s in _schools:
@@ -295,6 +368,7 @@ func _process(delta: float) -> void:
 					elif fct > -90.0:
 						fp.y = maxf(fp.y, fct + 0.2)
 					f["pos"] = fp
+					f.erase("client")
 					f["vel"] = Vector3.ZERO
 					f["g"] = -2.0
 				s["center"] = nc
@@ -351,12 +425,32 @@ func _process(delta: float) -> void:
 		var away := Vector3(c.x - pp.x, 0, c.z - pp.z)
 		# (asleep, they give way only to somebody right upon them, and come back to their bed)
 		var fleeing := player_in_water and away.length() < (1.6 if asleep else 3.5)
+		if by_pace and not asleep:
+			fleeing = player_in_water and _off(c).length() < _berth()
+		s["bored"] = float(s.get("bored", 0.0)) - dt
 		if fleeing:
-			s["target"] = c + away.normalized() * 8.0
-			speed = 1.1      # (they give way; they do not scatter at full speed)
+			var dir := away.normalized()
+			if by_pace and _pace > 0.5:
+				# (somebody passing through: the school as a whole stays where it is and lets
+				# them by, each fish to its own side, and closes again behind them)
+				s["target"] = c
+			else:
+				s["target"] = c + dir * (8.0 if not by_pace else 4.0)
+			speed = 1.1 if not by_pace else 0.8 + 0.4 * _pace      # (they give way; they do not scatter at full speed)
+			s["look"] = 0.0
 		elif asleep:
 			s["target"] = s["bed"]
 			speed *= 0.6
+		elif by_pace and prm.get("curious", false) and player_in_water and calm > 8.0 and float(s["bored"]) <= 0.0 and away.length() < 14.0:
+			# somebody who keeps still: they come and gather around, for a minute
+			s["look"] = float(s.get("look", 0.0)) + dt
+			var a := atan2(away.z, away.x) + 0.35
+			s["target"] = Vector3(pp.x + cos(a) * 1.75, 0, pp.z + sin(a) * 1.75)
+			s["timer"] = 6.0
+			if float(s["look"]) > 60.0:
+				s["look"] = 0.0
+				s["bored"] = _rng.randf_range(50.0, 100.0)
+				s["timer"] = 0.0
 		var old_c := c
 		to_t = s["target"] - c
 		to_t.y = 0.0
@@ -406,6 +500,8 @@ func _update_fish(s: Dictionary, delta: float, pp: Vector3, wading: bool, surge:
 	var level: float = lerpf(float(prm["level"]), 0.1, alarm) if hover else float(prm["level"])
 	# (the night: close together, low over their bed)
 	var sleep: float = s.get("sleep", 0.0)
+	# (and those that look at somebody come up to them)
+	level = lerpf(level, 0.9, smoothstep(0.0, 6.0, float(s.get("look", 0.0)))) if prm.get("curious", false) else level
 	level = lerpf(level, 0.04, sleep)
 	spread *= lerpf(1.0, 0.55, sleep)
 	var t := Time.get_ticks_msec() * 0.001
@@ -461,6 +557,18 @@ func _update_fish(s: Dictionary, delta: float, pp: Vector3, wading: bool, surge:
 		var roof := -0.75 if _sea_knows and _sea._boat(pos.x, pos.z) else -0.15
 		var top := maxf(bottom, roof)
 		want.y = clampf(lerpf(bottom, top, level) + ((f["offset"] as Vector3).y + roam.y) * spread, bottom, top)
+		# (one that is being cleaned, or on its way to it)
+		var client: Dictionary = f.get("client", {})
+		if not client.is_empty():
+			client["t"] = float(client["t"]) + delta
+			if sleep > 0.1 or fleeing or float(f["startle"]) > 0.0 or float(client["t"]) > 90.0 or c.distance_to(client["at"]) > 22.0:
+				f.erase("client")
+				client = {}
+			else:
+				want = client["at"]
+				want.y = clampf(want.y, bottom, top)
+				if pos.distance_to(want) < 0.14:
+					client["there"] = true
 		# parrotfish: bouts of grazing, nose down on the bottom
 		var grazing := false
 		if grazer:
@@ -468,7 +576,7 @@ func _update_fish(s: Dictionary, delta: float, pp: Vector3, wading: bool, surge:
 			if f["graze_t"] <= 0.0:
 				f["grazing"] = not f["grazing"]
 				f["graze_t"] = _rng.randf_range(1.5, 3.5) if f["grazing"] else _rng.randf_range(3.0, 9.0)
-			grazing = f["grazing"] and alarm < 0.2 and f["startle"] <= 0.0 and sleep < 0.2
+			grazing = f["grazing"] and client.is_empty() and alarm < 0.2 and f["startle"] <= 0.0 and sleep < 0.2
 			# every bite at the coral is a crunch (the bout begins with one)
 			f["bite_t"] = float(f.get("bite_t", 0.0)) - delta if grazing else 0.3
 			if grazing and float(f["bite_t"]) <= 0.0:
@@ -482,6 +590,8 @@ func _update_fish(s: Dictionary, delta: float, pp: Vector3, wading: bool, surge:
 			desired = Vector3(desired.x * 0.12, 0.0, desired.z * 0.12)
 			to_want.y = bottom - 0.03 - pos.y
 		desired.y = clampf(to_want.y * 1.2, -0.35, 0.35)
+		if not client.is_empty():
+			desired = (to_want * 1.2).limit_length(0.12 if client["there"] else 0.75)
 		# burst and glide: a few tail beats, then coasting
 		f["burst_t"] -= delta
 		if f["burst_t"] <= 0.0:
@@ -492,6 +602,16 @@ func _update_fish(s: Dictionary, delta: float, pp: Vector3, wading: bool, surge:
 		if not fleeing:
 			desired *= 1.0 - 0.7 * sleep         # (resting: it only keeps its place)
 		var lim := 1.5 if fleeing else cruise * 2.5
+		# a swimmer: every fish keeps its own distance, by how fast they come, and slips past
+		var gap := 1e9
+		if wading and by_pace:
+			gap = _off(pos).length()
+			var berth := _berth() * lerpf(1.0, 0.45, sleep)
+			if gap < berth and _pace >= 0.0:
+				var w := 1.0 - smoothstep(berth * 0.4, berth, gap)
+				var out := Vector3(pos.x - _body.x, 0, pos.z - _body.z).normalized()
+				desired += (out + _aside(pos) * minf(_pace, 1.5)) * (w * (0.7 + 0.5 * _pace))
+				lim = maxf(lim, 0.9 + 0.5 * _pace)
 		# out of a big animal's way (an eagle ray, the manta: SeaLife.big_bodies()): to the
 		# side of it, and under or over it, as they would part before it. (A ray glided
 		# straight through a school: 20 s in nine minutes of an audit.)
@@ -508,7 +628,7 @@ func _update_fish(s: Dictionary, delta: float, pp: Vector3, wading: bool, surge:
 			desired = desired.normalized() * lim
 		# a wader very close: fast-start, bent into a C and gone
 		var dp := Vector3(pos.x - pp.x, 0, pos.z - pp.z)
-		if wading and dp.length() < 1.6 and f["startle"] <= 0.0:
+		if (gap < lerpf(0.5, 1.7, clampf(_pace / 1.6, 0.0, 1.0)) if by_pace else (wading and dp.length() < 1.6)) and f["startle"] <= 0.0:
 			var dir := dp.normalized() if dp.length() > 0.01 else Vector3.RIGHT
 			vel = dir.rotated(Vector3.UP, _rng.randf_range(-0.7, 0.7)) * _rng.randf_range(1.0, 1.5)
 			f["startle"] = _rng.randf_range(0.5, 0.9)
@@ -561,6 +681,8 @@ func _update_fish(s: Dictionary, delta: float, pp: Vector3, wading: bool, surge:
 			var flat := Vector3(head.x, 0, head.z)
 			flat = flat.normalized() if flat.length() > 0.05 else Vector3.FORWARD
 			tgt = (flat * 0.62 + Vector3.DOWN * (0.72 + 0.12 * sin(t * 8.0 + float(f["n1"])))).normalized()
+		if not client.is_empty() and client["there"]:
+			tgt = client["pose"]          # (slanted, and quite still)
 		var nh := head.slerp(tgt, 1.0 - exp(-(10.0 if f["startle"] > 0.0 else 3.5) * delta)) if head.dot(tgt) > -0.98 else tgt
 		nh.y = clampf(nh.y, -0.85, 0.85)
 		nh = nh.normalized()
@@ -575,6 +697,41 @@ func _update_fish(s: Dictionary, delta: float, pp: Vector3, wading: bool, surge:
 		var freq := minf(0.6 + vlen / (float(f["len"]) * 0.75), 9.0) if beating else 0.5
 		f["phase"] = fposmod(f["phase"] + freq * delta, 1.0)
 		f["amp"] = lerpf(f["amp"], clampf(vlen / 1.4, 0.14, 1.0) if beating else 0.07, 1.0 - exp(-7.0 * delta))
+
+
+## How the one in the water moves (`pp`: their feet, against the sea at 0).
+func _watch(pp: Vector3, in_water: bool, delta: float) -> void:
+	_body = pp + Vector3(0, 0.75, 0)
+	var v := (_body - _was) / maxf(delta, 0.001) if _was.x < 9e8 else Vector3.ZERO
+	_was = _body
+	if v.length() > 12.0:
+		v = Vector3.ZERO            # (set down somewhere else)
+	v.y *= 0.5                      # (the swell lifts and lowers them: that is no swimming)
+	_going = _going.lerp(v, 1.0 - exp(-3.0 * delta))
+	_pace = _going.length()
+	calm = calm + delta if in_water and _pace < 0.3 else maxf(calm - delta * 8.0, 0.0)
+
+
+## From the swimmer to `p`; what is above or below counts a little nearer than it is.
+func _off(p: Vector3) -> Vector3:
+	return (p - _body) * Vector3(1.0, 0.75, 1.0)
+
+
+## How near they let the swimmer come before they give way (m).
+func _berth() -> float:
+	return lerpf(1.15, 4.2, smoothstep(0.15, 1.8, _pace))
+
+
+## Out of the swimmer's way at `p`: to the side of it that `p` is on; nothing behind them.
+func _aside(p: Vector3) -> Vector3:
+	var v := Vector3(_going.x, 0, _going.z)
+	if v.length() < 0.2:
+		return Vector3.ZERO
+	v = v.normalized()
+	var o := Vector3(p.x - _body.x, 0, p.z - _body.z)
+	var side := o - v * o.dot(v)
+	var ahead := smoothstep(-0.6, 0.6, o.dot(v))
+	return (side.normalized() if side.length() > 0.02 else Vector3(-v.z, 0, v.x)) * ahead
 
 
 ## For the tests: how many schools were brought back to the walker and how (`moves`), and

@@ -762,6 +762,14 @@ func _forest() -> void:
 			_plant_tree(forest, parts, "Tree%d" % [0, 1, 4][pick], psc, q.x, q.y, true, pis, true)
 
 
+## Trees at the grotto that ran into its boulders, limbs and leaves (until 2026-12-26 the takamaka
+## beside the entrance grew through the rock over it): where they stand, how far each is turned
+## on its own trunk (degrees) and its size against before. Found with tools/rock_plants.gd, which also
+## tells whether any tree or palm of the island stands in a rock: run it after a change of the
+## terrain, the trees or the boulders.
+const OUT_OF_THE_ROCK := [[Vector2(-59.75, 33.25), 60.0, 1.0], [Vector2(-69.75, 64.06), 122.0, 0.92], [Vector2(-85.56, 66.87), 320.0, 1.0]]
+
+
 ## `legacy`: the stand-in tree kind (trees.glb) this tree has replaced. Whether THAT one would have
 ## been planted here is what the placement of everything after the forest was rolled against
 ## (_legacy_spots): keeping to it leaves palms, bushes, rocks and mangroves exactly where they were.
@@ -771,6 +779,9 @@ func _plant_tree(forest: Node3D, parts: Dictionary, kind: String, sc: float, x: 
 	var xf := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * sc), Vector3(x, y, z))
 	if not _hits_palm(xf, "%sBark" % (legacy if legacy != "" else kind)):
 		_legacy_spots.append(Vector2(x, z))
+	for r: Array in OUT_OF_THE_ROCK:
+		if Vector2(x, z).distance_to(r[0]) < 0.3:
+			xf.basis = xf.basis * Basis(Vector3.UP, deg_to_rad(r[1])) * Basis.from_scale(Vector3.ONE * float(r[2]))
 	if _hits_palm(xf, "%sBark" % kind):
 		return   # a (leaning) palm trunk would run through this tree's trunk or branches
 	tree_spots.append({"xf": xf, "kind": kind, "colony": colony})
@@ -1663,6 +1674,7 @@ func _rocks() -> void:
 			var size := _rng.randf_range(g[3], g[4])
 			if trail_distance(p) < 1.5 + size * 0.5 or cave_way(p) < 2.0 + size * 0.6:
 				continue   # the ridge, the natural way up to the summit, and the way to the grotto stay clear
+			p = _beside_palms(p, size)
 			# radius of the boulder footprint; seat it on the lowest point under it
 			var y := ground_min(p.x, p.y, size * 0.75) + size * 0.05
 			var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size * 0.5)
@@ -1673,6 +1685,19 @@ func _rocks() -> void:
 			_world._apply_materials(mi)
 			_collide.append([mi.mesh, mi.global_transform, false, true])
 			boulder_spots.append([Vector3(p.x, y, p.y), size])
+
+
+## A boulder that would lie on a palm slides aside until the trunk stands clear of it. (No random
+## number is drawn for it: every other boulder stays where it is.)
+func _beside_palms(p: Vector2, size: float) -> Vector2:
+	for t: Dictionary in palm_trunks:
+		var pts: PackedVector3Array = t["pts"]
+		var lim := size * 0.62 + float(t["r"][0]) + 0.1
+		for i in mini(3, pts.size()):
+			var d := p - Vector2(pts[i].x, pts[i].z)
+			if d.length() < size * 0.36 and pts[i].y < ground(p.x, p.y) + size * 0.6:
+				p += (d.normalized() if d.length() > 0.01 else Vector2.RIGHT) * (lim - d.length())
+	return p
 
 
 # ------------------------------------------------------------------ the stream

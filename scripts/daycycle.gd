@@ -1,6 +1,6 @@
 extends Node
 ## The time of day: by the computer's clock (the default: the island's day is the player's
-## day, sunrise about 6:20, sunset about 18:20, as near the equator all the year), or one of
+## day, sunrise and sunset a little after six, as near the equator all the year), or one of
 ## the presets (T cycles: by the clock, midday, afternoon, golden hour, sunset, night), with
 ## smooth transitions, plus a small on-screen hint. Drives the sun light, sky shader, fog, exposure and the
 ## sun direction uniform used by the sand glints.
@@ -50,33 +50,38 @@ var presets := [
 ## Day and night are nearly equal all year (the day is a quarter of an hour longer in
 ## December than in June). The moon and the stars turn about the same axis, which points
 ## 4.6 degrees above the southern horizon.
-## (Until 2026-11-12 the sun went a path of its own: 10 degrees south of overhead at noon,
-## setting 10 degrees north of west, the same every day: the sky of a place 10 degrees
-## north of the equator. Not in it, and planned for a later stage (HANDOFF.md, "Work list"):
-## the equation of time (noon by the sun wanders a quarter of an hour through the year), the
-## moon's own orbit (five degrees off the sun's road), the stars by the season and real
-## constellations: the stars are a painted sky that turns about the true axis.)
-const NOON := 12.35
+## (Until 2026-11-12 the sun went a path of its own, the same every day; until 2026-12-26 its
+## noon was always at 12:21, the moon went the sun's road, and the stars were a painted sky
+## that turned with the hours and knew no seasons.)
+## Now all of it comes from scripts/almanac.gd. The player's clock is taken for the
+## island's (UTC + 4 at 55.45 degrees east): at eight in the evening by the player's clock the
+## sky is the one over the Seychelles at eight in the evening of that date. The sun is
+## highest between 12:02 and 12:33 (the equation of time), the stars come four minutes earlier every
+## night, the moon goes its own road, up to five degrees off the sun's, now nearer and now
+## further off, and the planets that the naked eye sees stand where they stand.
+const Almanac := preload("res://scripts/almanac.gd")
+const StarMap := preload("res://scripts/star_map.gd")
 const LATITUDE := -4.6
-const OBLIQUITY := 23.44
-var sun_unix := -1.0            # (for the tests: a moment to take for today, in Unix seconds; below 0: now)
+const LONGITUDE := 55.45
+const ZONE := 4.0               # the island's clock is this many hours ahead of UTC
+## The hour at which the mean sun is highest (the true one is up to 16 minutes off it).
+const NOON := 12.0 + ZONE - LONGITUDE / 15.0
+var sun_unix := -1.0            # (for the tests: a moment to take for now, in Unix seconds; below 0: now)
 ## The presets by the height of the sun (degrees): the look of the hour is mixed from the two
 ## the sun stands between. The morning takes the evening's looks in reverse.
 const LADDER := [[-10.0, 4], [2.5, 3], [11.0, 2], [28.0, 1], [48.0, 0]]
 ## The moon's phase: by the date of the computer (the default), or set by hand (M cycles).
-## It goes the sun's way across the sky, later than the sun by its phase (a full moon rises
+## It crosses the sky later than the sun by its phase (a full moon rises
 ## as the sun sets, a waxing crescent follows the sun down in the evening, a new moon is
 ## not in the night sky at all); the stars turn with the hours. With a preset of T the hour
 ## is taken as PRESET_HOURS says.
 const PRESET_HOURS := [12.35, 15.9, 17.6, 18.2, 20.4]
 var moon_elev := 0.0            # where the moon stands now (degrees above the horizon)
 var shown_hour := -1.0          # the hour of the day the sky shows now (the clock's, or a preset's)
-const SYNODIC := 2551442.9          # seconds from new moon to new moon (29.530589 days)
-const NEW_MOON := 947182440.0       # a new moon: 6 January 2000, 18:14 UTC
 const MOON_STATES := [["Moon by the date", NAN], ["Full moon", 0.5], ["Half moon", 0.25], ["Crescent moon", 0.1], ["New moon", 0.0]]
 var moon_state := 0
-## (for the tests) a time to take for the date's, in Unix seconds; below 0: now
-var moon_unix := -1.0
+## The days since 2000 (scripts/almanac.gd) of the moment the sky shows.
+var shown_day := NAN
 var by_clock := true
 ## (for the tests) an hour to take for the clock's, 0 .. 24; below 0: the real one
 var clock_hour := -1.0
@@ -127,9 +132,15 @@ func _ready() -> void:
 		var e := InputEventKey.new()
 		e.physical_keycode = KEY_T
 		InputMap.action_add_event("time_of_day", e)
+	if _sky_mat:
+		_sky_mat.set_shader_parameter("star_map", StarMap.build())
+		# the Milky Way in its true place: its north pole and its middle, in Sagittarius
+		_sky_mat.set_shader_parameter("galactic_normal", StarMap.dir(deg_to_rad(192.86), deg_to_rad(27.13)))
+		_sky_mat.set_shader_parameter("galactic_center", StarMap.dir(deg_to_rad(266.40), deg_to_rad(-28.94)))
 	_build_ui()
 	for i in presets.size():
 		presets[i]["hour"] = PRESET_HOURS[i]
+		presets[i]["day"] = day_at(float(PRESET_HOURS[i]))
 	_from = presets[0].duplicate()
 	_to = presets[0].duplicate()
 	if by_clock:
@@ -154,8 +165,8 @@ func moon_phase() -> float:
 	var set_p: float = MOON_STATES[moon_state][1]
 	if not is_nan(set_p):
 		return set_p
-	var now := moon_unix if moon_unix >= 0.0 else Time.get_unix_time_from_system()
-	return fposmod((now - NEW_MOON) / SYNODIC, 1.0)
+	var d := shown_day if not is_nan(shown_day) else day_at(sky_hour())
+	return fposmod((Almanac.moon(d).x - Almanac.sun_longitude(d)) / TAU, 1.0)
 
 
 ## How much of the moon's disc is lit, 0 .. 1.
@@ -184,6 +195,7 @@ func set_moon(state: int) -> void:
 	moon_state = posmod(state, MOON_STATES.size())
 	if not by_clock and _idx == presets.size() - 1:
 		_to["hour"] = night_hour()
+		_to["day"] = day_at(float(_to["hour"]))
 	var text: String = MOON_STATES[moon_state][0]
 	if moon_state == 0:
 		text += ": %s" % moon_name(moon_phase())
@@ -205,35 +217,51 @@ func hour_now() -> float:
 	return float(t["hour"]) + float(t["minute"]) / 60.0 + float(t["second"]) / 3600.0
 
 
-## How far along its yearly road the sun is (its ecliptic longitude, radians: 0 at the
-## March equinox, a quarter turn at the June solstice), by the date. The almanac's short
-## formula: good to a hundredth of a degree for a century either side of 2000.
-func sun_longitude() -> float:
+## The days since 2000 at an hour of the island's clock: of the hours of that name the one
+## nearest to now (at ten in the evening "one o'clock" is the coming night's).
+func day_at(hour: float) -> float:
 	var unix := sun_unix if sun_unix >= 0.0 else Time.get_unix_time_from_system()
-	var days := (unix - 946728000.0) / 86400.0          # since 1 January 2000, 12:00 UTC
-	var g := deg_to_rad(fposmod(357.528 + 0.9856003 * days, 360.0))
-	return deg_to_rad(fposmod(280.46 + 0.9856474 * days + 1.915 * sin(g) + 0.02 * sin(2.0 * g), 360.0))
+	var bias: float = float(Time.get_time_zone_from_system().get("bias", 0)) * 60.0
+	var wall := unix + bias            # what the player's clock and calendar say
+	if clock_hour >= 0.0:
+		wall = floorf(wall / 86400.0) * 86400.0 + fposmod(clock_hour, 24.0) * 3600.0
+	var h := fposmod(wall / 3600.0, 24.0)
+	return (wall - ZONE * 3600.0 - 946728000.0) / 86400.0 + wrapf(hour - h, -12.0, 12.0) / 24.0
+
+
+## Which right ascension stands highest over the island (radians), at an hour of its clock.
+func star_time(hour: float, d: float) -> float:
+	return Almanac.mean_sun(d) + (hour - NOON) / 24.0 * TAU
+
+
+## The sun among the stars: Vector2(right ascension, declination), radians.
+func sun_place(d: float) -> Vector2:
+	return Almanac.equatorial(Almanac.sun_longitude(d), 0.0)
 
 
 ## The sun's declination today, degrees: how far north (+) or south (-) of the sky's
 ## equator it stands (-23.4 at the December solstice, 0 at the equinoxes, +23.4 in June).
 func sun_decl() -> float:
-	return rad_to_deg(asin(sin(deg_to_rad(OBLIQUITY)) * sin(sun_longitude())))
+	return rad_to_deg(sun_place(day_at(NOON)).y)
 
 
-## The moon's: it goes the sun's road, ahead of the sun by its phase (a full moon stands
-## where the sun will stand in half a year: high in the north in December).
-func moon_decl() -> float:
-	return rad_to_deg(asin(sin(deg_to_rad(OBLIQUITY)) * sin(sun_longitude() + moon_phase() * TAU)))
+## The moon among the stars: Vector3(right ascension, declination, parallax), radians. With a
+## phase set by M it stands on the sun's road, as far from the sun as that phase asks.
+func moon_place(d: float) -> Vector3:
+	var set_p: float = MOON_STATES[moon_state][1]
+	if not is_nan(set_p):
+		var e := Almanac.equatorial(Almanac.sun_longitude(d) + set_p * TAU, 0.0)
+		return Vector3(e.x, e.y, deg_to_rad(0.9508))
+	var m := Almanac.moon(d)
+	var q := Almanac.equatorial(m.x, m.y)
+	return Vector3(q.x, q.y, m.z)
 
 
-## Where a body of declination `decl` (degrees) stands in the island's sky when the hour by
-## it is `hour` (it stands highest at NOON): Vector2(elevation, azimuth), degrees; the
-## azimuth as everywhere here (0 toward -z, the south; 90 toward +x, the west).
-func sky_at(hour: float, decl: float) -> Vector2:
-	var h := deg_to_rad((hour - NOON) * 15.0)
+## Where a body of the hour angle `h` (0: highest; radians) and the declination `dc`
+## stands in the island's sky: Vector2(elevation, azimuth), degrees; the azimuth as
+## everywhere here (0 toward -z, the south; 90 toward +x, the west).
+func sky_at(h: float, dc: float) -> Vector2:
 	var lat := deg_to_rad(LATITUDE)
-	var dc := deg_to_rad(decl)
 	var up := sin(lat) * sin(dc) + cos(lat) * cos(dc) * cos(h)
 	var north := cos(lat) * sin(dc) - sin(lat) * cos(dc) * cos(h)
 	var west := cos(dc) * sin(h)
@@ -241,13 +269,27 @@ func sky_at(hour: float, decl: float) -> Vector2:
 
 
 ## Where the sun stands at an hour of the clock, today: Vector2(elevation, azimuth), degrees.
-func sun_at(hour: float) -> Vector2:
-	return sky_at(hour, sun_decl())
+func sun_at(hour: float, d := NAN) -> Vector2:
+	if is_nan(d):
+		d = day_at(hour)
+	var p := sun_place(d)
+	return sky_at(star_time(hour, d) - p.x, p.y)
 
 
-## Where the moon stands at an hour of the clock: on its own height, behind the sun by its phase.
-func moon_at(hour: float) -> Vector2:
-	return sky_at(hour - moon_phase() * 24.0, moon_decl())
+## Where the moon stands at an hour of the clock. (It is so near that from here it looks up
+## to a degree lower than from the middle of the earth, for which almanacs are made.)
+func moon_at(hour: float, d := NAN) -> Vector2:
+	if is_nan(d):
+		d = day_at(hour)
+	var p := moon_place(d)
+	var s := sky_at(star_time(hour, d) - p.x, p.y)
+	return Vector2(s.x - rad_to_deg(p.z) * cos(deg_to_rad(s.x)), s.y)
+
+
+## The hour at which today's sun is highest.
+func noon_today() -> float:
+	var d := day_at(NOON)
+	return NOON + angle_difference(Almanac.mean_sun(d), sun_place(d).x) / TAU * 24.0
 
 
 ## The hour of the afternoon at which today's sun stands `elev` degrees high.
@@ -255,7 +297,19 @@ func hour_of_elev(elev: float) -> float:
 	var lat := deg_to_rad(LATITUDE)
 	var dc := deg_to_rad(sun_decl())
 	var c := (sin(deg_to_rad(elev)) - sin(lat) * sin(dc)) / (cos(lat) * cos(dc))
-	return NOON + rad_to_deg(acos(clampf(c, -1.0, 1.0))) / 15.0
+	return noon_today() + rad_to_deg(acos(clampf(c, -1.0, 1.0))) / 15.0
+
+
+## What moves the tide, at an hour of the clock (scripts/tide.gd): Vector3(how far the moon
+## is past its highest place, in turns; its phase, 0 .. 1; how near it is, 0 .. 1).
+func moon_pull(ahead := 0.0) -> Vector3:
+	var hour := sky_hour() + ahead
+	var d := (shown_day if not is_nan(shown_day) else day_at(sky_hour())) + ahead / 24.0
+	var p := moon_place(d)
+	var ph: float = MOON_STATES[moon_state][1]
+	if is_nan(ph):
+		ph = fposmod((Almanac.moon(d).x - Almanac.sun_longitude(d)) / TAU, 1.0)
+	return Vector3((star_time(hour, d) - p.x) / TAU, ph, clampf((rad_to_deg(p.z) - 0.90) / 0.12, 0.0, 1.0))
 
 
 ## One of T's looks as it is today: "Midday" as it stands in `presets`; the others with
@@ -266,6 +320,7 @@ func preset_today(i: int) -> Dictionary:
 		var h := hour_of_elev(float(d["elev"]))
 		d["azim"] = sun_at(h).y
 		d["hour"] = h
+	d["day"] = day_at(float(d["hour"]))
 	return d
 
 
@@ -286,6 +341,7 @@ func clock_look(hour: float) -> Dictionary:
 	d["elev"] = el
 	d["azim"] = s.y
 	d["hour"] = hour
+	d["day"] = day_at(hour)
 	var morning := fposmod(hour - NOON, 24.0) > 12.0
 	var name_ := "Night"
 	if el > 55.0:
@@ -469,6 +525,7 @@ func set_preset(i: int, instant := false) -> void:
 	_to = preset_today(i)
 	if i == presets.size() - 1:
 		_to["hour"] = night_hour()
+		_to["day"] = day_at(float(_to["hour"]))
 	_t = 1.0 if instant else 0.0
 	_label.text = presets[i]["name"]
 	_label_time = 0.0
@@ -538,6 +595,33 @@ func _process(delta: float) -> void:
 		_apply(_current())
 
 
+## The five planets that the naked eye sees: where they stand (the brightness in w).
+const PLANET_COLORS := {"Mercury": Color(1.0, 0.93, 0.84), "Venus": Color(1.0, 0.98, 0.92), "Mars": Color(1.0, 0.66, 0.42), "Jupiter": Color(1.0, 0.95, 0.85), "Saturn": Color(1.0, 0.9, 0.7)}
+var planets := {}               # (for the tests) name: Vector2(elevation, azimuth), degrees
+
+
+func _place_planets(st: float, d: float) -> void:
+	var at := PackedVector4Array()
+	var col := PackedVector3Array()
+	for name_: String in Almanac.PLANETS:
+		var p := Almanac.planet(name_, d)
+		var q := Almanac.equatorial(p["lon"], p["lat"])
+		var s := sky_at(st - q.x, q.y)
+		planets[name_] = s
+		var el := deg_to_rad(s.x)
+		var az := deg_to_rad(s.y)
+		at.append(Vector4(sin(az) * cos(el), sin(el), -cos(az) * cos(el), StarMap.brightness(float(p["mag"]))))
+		var c: Color = PLANET_COLORS[name_]
+		col.append(Vector3(c.r, c.g, c.b))
+	_sky_mat.set_shader_parameter("planets", at)
+	_sky_mat.set_shader_parameter("planet_colors", col)
+
+
+## (for the tests) Where a star stands now: Vector2(elevation, azimuth), degrees.
+func star_at(ra_hours: float, dec: float) -> Vector2:
+	return sky_at(star_time(sky_hour(), shown_day) - ra_hours / 24.0 * TAU, deg_to_rad(dec))
+
+
 func _apply(d: Dictionary) -> void:
 	var el := deg_to_rad(d["elev"])
 	var az := deg_to_rad(d["azim"])
@@ -545,10 +629,10 @@ func _apply(d: Dictionary) -> void:
 	to_sun = Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)).normalized()
 	sun_elev = float(d["elev"])
 	sun_light = Color(d["sun"]) * (float(d["energy"]) / 2.4)
-	# the moon: on the sun's way, behind it by its phase
 	var hour: float = d.get("hour", 12.35)
 	shown_hour = fposmod(hour, 24.0)
-	var ms := moon_at(hour)
+	shown_day = float(d.get("day", day_at(hour)))
+	var ms := moon_at(hour, shown_day)
 	moon_elev = ms.x
 	var mel := deg_to_rad(ms.x)
 	var maz := deg_to_rad(ms.y)
@@ -602,10 +686,16 @@ func _apply(d: Dictionary) -> void:
 		var lit2 := Vector2(flat.dot(mx), flat.dot(my))
 		_sky_mat.set_shader_parameter("moon_phase", ph)
 		_sky_mat.set_shader_parameter("moon_lit", lit2.normalized() if lit2.length() > 0.001 else Vector2(1, 0))
-		# the stars turn about the same axis as the sun and the moon, once a day: the sky's
-		# south pole, which stands LATITUDE degrees above the southern horizon (-z)
-		var pole := Vector3(0.0, -sin(deg_to_rad(LATITUDE)), -cos(deg_to_rad(LATITUDE)))
-		_sky_mat.set_shader_parameter("star_rot", Basis(pole, TAU * (hour - 20.4) / 24.0).inverse())
+		_sky_mat.set_shader_parameter("moon_size", 0.0125 * rad_to_deg(moon_place(shown_day).z) / 0.9508)
+		# the stars: from the island's west, zenith and north to the catalog's axes
+		var st := star_time(hour, shown_day)
+		var la := deg_to_rad(LATITUDE)
+		var to_world := Basis(Vector3(sin(st), cos(la) * cos(st), -sin(la) * cos(st)), Vector3(-cos(st), cos(la) * sin(st), -sin(la) * sin(st)), Vector3(0.0, sin(la), cos(la)))
+		_sky_mat.set_shader_parameter("star_rot", to_world.transposed())
+		# (a bright moon up in the sky drowns the Milky Way and the faint stars)
+		_sky_mat.set_shader_parameter("moonlight", mlit)
+		if night > 0.0:
+			_place_planets(st, shown_day)
 		_sky_mat.set_shader_parameter("cirrus_cover", d["cirrus"])
 		_sky_mat.set_shader_parameter("cumulus_cover", d["cumulus"])
 		_sky_mat.set_shader_parameter("zenith_color", d["zenith"])

@@ -4,7 +4,7 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
 // The small fish of the reef that are built in scripts/reef_models.gd and drawn as MultiMeshes
 // by scripts/reef_life.gd: the Seychelles anemonefish (species 0), the skunk anemonefish (1),
-// the lionfish (2). Forward = -Z, the body 3.6 long (the instance is scaled to life size).
+// the lionfish (2), the bluestreak cleaner wrasse (3; scripts/cleaners.gd). Forward = -Z, the body 3.6 long (the instance is scaled to life size).
 // INSTANCE_CUSTOM: r = species / 255, g = the phase of the tail beat (0..1, advanced by the
 // script), b = how hard it beats (0..1), a = the bend of the body into a turn (0.5 straight).
 // Anemonefish: UV.x = snout 0 .. tail 1, UV.y = the way around the trunk (0 belly, 0.5 back),
@@ -25,13 +25,15 @@ void vertex() {
 	float ph = INSTANCE_CUSTOM.g * 6.2831;
 	float beat = mix(0.25, 1.0, INSTANCE_CUSTOM.b);
 	float turn = INSTANCE_CUSTOM.a - 0.5;
-	if (v_species < 1.5) {
+	if (v_species < 1.5 || v_species > 2.5) {
 		float u = clamp(VERTEX.z / 3.6 + 0.5, 0.0, 1.0);
 		// anemonefish waggle with the whole body, the head swinging against the tail
-		VERTEX.x += sin(ph - u * 4.2) * (u * u * 0.62 - 0.07 * (1.0 - u)) * beat + turn * (u * u - 0.15) * 1.6;
+		// (the wrasse rows with its breast fins and only trails the tail, unless it is in a hurry)
+		float waggle = v_species > 2.5 ? 0.5 * INSTANCE_CUSTOM.b : 1.0;
+		VERTEX.x += sin(ph - u * 4.2) * (u * u * 0.62 - 0.07 * (1.0 - u)) * beat * waggle + turn * (u * u - 0.15) * 1.6;
 		// the pectoral fins paddle all the time, each on its own side
-		if (COLOR.b > 0.5 && abs(o_pos.x) > 0.27 && o_pos.y > -0.5) {
-			float outb = abs(o_pos.x) - 0.27;
+		if (COLOR.b > 0.5 && abs(o_pos.x) > (v_species > 2.5 ? 0.19 : 0.27) && o_pos.y > -0.5) {
+			float outb = abs(o_pos.x) - (v_species > 2.5 ? 0.19 : 0.27);
 			VERTEX.z += sin(ph * 2.0 + sign(o_pos.x) * 1.4) * outb * 0.75;
 			VERTEX.x -= sign(o_pos.x) * (0.5 + 0.5 * sin(ph * 2.0 + sign(o_pos.x) * 1.4)) * outb * 0.4;
 		}
@@ -94,6 +96,25 @@ void fragment() {
 			stripe = COLOR.r > 0.5 ? (u < 0.76 ? 1.0 - smoothstep(0.62, 0.8, o_pos.y) : 0.6) : 0.0;
 		}
 		c = mix(c, vec3(0.94, 0.95, 0.93), clamp(stripe, 0.0, 1.0));
+	} else if (sp == 3) {
+		// bluestreak cleaner wrasse: a black band from the snout through the eye that widens to the
+		// tail; before it whitish with a yellow breath, toward the tail a bright clear blue
+		vec3 pale = mix(vec3(0.78, 0.76, 0.62), vec3(0.84, 0.88, 0.9), smoothstep(0.0, 0.3, u));
+		vec3 blue = vec3(0.09, 0.4, 0.93);
+		c = mix(pale, blue, smoothstep(0.22, 0.68, u + o_pos.y * 0.25));
+		float mid = mix(0.045, 0.02, u);
+		float wide = mix(0.035, 0.17, smoothstep(0.0, 0.85, u));
+		float band = 1.0 - smoothstep(wide - 0.015, wide + 0.02, abs(o_pos.y - mid));
+		if (COLOR.b > 0.5) {
+			// (the breast fins are as clear as glass)
+			c = mix(c, vec3(0.6, 0.72, 0.78), 0.6);
+			band = 0.0;
+		} else if (COLOR.r > 0.5 && u < 0.8) {
+			// a dark line in the fin of the back
+			band = 1.0 - smoothstep(0.02, 0.04, abs(o_pos.y - 0.37));
+		}
+		c = mix(c, vec3(0.008, 0.008, 0.012), band);
+		rough = 0.3;
 	} else if (COLOR.a > 0.9) {
 		// lionfish, the trunk: red-brown bars on white, broad and narrow by turns, slanting on
 		// the head; paler below
@@ -108,7 +129,7 @@ void fragment() {
 		c = pow(COLOR.rgb, vec3(2.2));
 		rough = 0.5;
 	}
-	if (COLOR.a < 0.1 && sp < 2) {
+	if (COLOR.a < 0.1 && sp != 2) {
 		// the eye
 		c = vec3(0.006);
 		rough = 0.15;

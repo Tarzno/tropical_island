@@ -1,6 +1,6 @@
 extends RefCounted
-## Small animals modeled in code. The crab: the horn-eyed ghost crab of the beaches (the rock
-## crabs of the shore use it too, darker). Preloaded by fauna.gd and critters.gd (no class_name).
+## Small animals modeled in code. The crab: the horn-eyed ghost crab of the beaches (the rock crab
+## has a model of its own: rock_crab_model.gd). Preloaded by fauna.gd and critters.gd (no class_name).
 ##
 ## The crab's walking legs are jointed: shaders/crab.gdshader plants each tip and works out
 ## where the knee has to be. So the vertices of a leg are stored relative to their bone:

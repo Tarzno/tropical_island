@@ -507,7 +507,14 @@ func big_bodies() -> Array:
 		out.append([d["pos"], RAY_WING * float(d["scale"])])
 	if not manta.is_empty():
 		out.append([manta["pos"], MANTA_HALF])
+	# (a red snapper that hunts at dusk: scripts/snappers.gd)
+	if _snappers == null:
+		_snappers = get_node_or_null("../IslandLife/ReefLife/Snappers")
+	if _snappers:
+		out.append_array(_snappers.hunters())
 	return out
+
+var _snappers: Node
 
 var _ray_groups := 0
 var _ray_frame := 0

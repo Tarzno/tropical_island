@@ -392,6 +392,34 @@ static func giant_grouper() -> ArrayMesh:
 	return st.commit()
 
 
+## The two-spot red snapper (Lutjanus bohar): a strong, fairly deep body, a big head with a
+## sloping forehead and a wide mouth, one long back fin (spiny in front, soft behind), a tail
+## a little hollowed out, long pointed breast fins. Built 3.6 long like the others.
+static func snapper() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_trunk(st, [
+		[0.0, 0.003, 0.003, -0.003, -0.155], [0.003, 0.055, 0.065, -0.07, -0.153], [0.012, 0.10, 0.13, -0.135, -0.146], [0.035, 0.14, 0.22, -0.20, -0.12],
+		[0.085, 0.185, 0.39, -0.31, -0.08], [0.15, 0.22, 0.53, -0.43, -0.04], [0.23, 0.245, 0.60, -0.50, 0.0],
+		[0.33, 0.25, 0.66, -0.57, 0.0], [0.44, 0.23, 0.63, -0.56, 0.0], [0.54, 0.195, 0.54, -0.49, 0.0],
+		[0.64, 0.15, 0.42, -0.39, 0.0], [0.73, 0.105, 0.29, -0.28, 0.0], [0.80, 0.075, 0.205, -0.20, 0.0],
+		[0.85, 0.055, 0.18, -0.18, 0.0], [0.875, 0.02, 0.17, -0.17, 0.0]], 20, 3, 0.95)
+	_fin(st, _mid([[0.27, 0.62], [0.32, 0.78], [0.41, 0.84], [0.52, 0.74], [0.61, 0.66], [0.70, 0.60], [0.765, 0.40]]),
+		_mid([[0.29, 0.60], [0.38, 0.62], [0.50, 0.55], [0.60, 0.44], [0.68, 0.34], [0.74, 0.26], [0.765, 0.40]]), 0.02)
+	_fin(st, _mid([[0.57, -0.46], [0.61, -0.74], [0.67, -0.72], [0.745, -0.42]]), _mid([[0.58, -0.44], [0.65, -0.36], [0.70, -0.29], [0.745, -0.40]]), 0.02)
+	# the tail: two lobes, the edge between them hollow
+	for up: float in [1.0, -1.0]:
+		_fin(st, _mid([[0.855, 0.17 * up], [0.905, 0.38 * up], [0.95, 0.52 * up], [0.99, 0.60 * up]]),
+			_mid([[0.86, -0.04 * up], [0.945, -0.02 * up], [0.966, 0.22 * up], [0.988, 0.58 * up]]), 0.024)
+	for side: float in [1.0, -1.0]:
+		_fin(st, _pair([[0.23, -0.10, 0.315], [0.35, -0.15, 0.37], [0.42, -0.26, 0.44], [0.44, -0.36, 0.49]], side),
+			_pair([[0.23, -0.26, 0.325], [0.30, -0.36, 0.375], [0.37, -0.40, 0.435], [0.44, -0.375, 0.49]], side), 0.014)
+		_fin(st, _pair([[0.09, -0.54, 0.345], [0.15, -0.72, 0.39], [0.18, -0.80, 0.44]], side),
+			_pair([[0.08, -0.54, 0.40], [0.13, -0.64, 0.43], [0.175, -0.79, 0.45]], side), 0.014)
+		_ball(st, Vector3(0.186 * side, 0.095, _z(0.118)), Vector3(0.026, 0.06, 0.062), Color(0, 0, 0, 0))
+	return st.commit()
+
+
 ## The spotted eagle ray: a kite-shaped disc with pointed wings swept back, the head standing
 ## out in front with a rounded snout like a duck's bill, a small fin at the root of a whip of a
 ## tail three times as long as the body. Half-span 0.85; the shader beats the wings by |x|.

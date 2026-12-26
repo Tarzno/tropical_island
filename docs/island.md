@@ -69,12 +69,15 @@ back on the last firm ground you stood on (or press R).
   the roof (when the sun stands in line with the gap a shaft of sunlight falls through it onto the sand: by the clock between about nine and eleven in the morning from late October to late February, the months when the sun passes south of overhead; with T's midday at any time), and climb out through a second mouth higher up the
   hill, from where it is a short way to the ridge. Water drips and your footsteps echo.
 - **Animals**: a pair of Aldabra giant tortoises grazing on the ridge bite by bite (they pull in
-  head and legs if you come too close), skinks on rocks and the upper beach, green day geckos on palm trunks, ghost
+  head and legs if you come too close; each has a shell of its own, the plates domed and ringed
+  with the years, his in high cushions, hers worn smoother; dark plates on the forelegs, a neck
+  that lies in folds, five claws in front and four behind), skinks on rocks and the upper beach, green day geckos on palm trunks, ghost
   crabs that bolt for their burrows, crested terns that hover and plunge-dive for fish along the
   beach, a seabird colony on the wooded southern headland (noddies on nests, white terns,
   frigatebirds soaring overhead, and males displaying their red throat sacs in the treetops), reef fish around you when you wade, spotted eagle rays, young blacktip reef sharks a meter
   long patrolling the shallows with their fins out, now and then a tiger shark's fin beyond the
-  surf, dark rock crabs on the boulders at the waterline, palm spiders in their golden webs
+  surf, dark, marbled rock crabs on the granite at the water's edge (they follow the tide, walk into the sea and
+  out again, and run for the water when you come near; young ones live in the tide pools), palm spiders in their golden webs
   above head height between two trunks, termite nests on palm trunks with the tiny workers
   running along their runways (look from a step away), a few mudskippers on the wet sand where
   the mangroves stand thickest (they skip into the water when you come near), golden dragonflies over
@@ -108,12 +111,25 @@ back on the last firm ground you stood on (or press R).
   over a patch of open sand at the foot of the reef some 65 m out from the start beach, five
   meters down. It hangs there sculling with its fins, watches you come, and moves aside
   without haste when you get within a couple of meters.
+  Three two-spot red snappers roam the reef off the start beach (varavara in Creole): a big dark
+  red one by itself, and further north-west two younger ones that keep together and still have
+  the silver spots on their backs. They are curious: float quietly and one comes over, circles
+  you once at two and a half meters and goes its way. At dusk they hunt, and the small fish
+  scatter before their rush.
+  At three big corals off the start beach bluestreak cleaner wrasses keep a cleaning station,
+  two or three finger-long fish at each. When a client comes they dance, bobbing up and down;
+  a fish out of a passing school stands still for them, head up or head down, and is gone over
+  from snout to tail, and so are the big red snapper and the giant grouper. If you keep still
+  under water beside a station, one may come up and look you over as well.
   Two triggerfish have territories on the reef off the start beach: a titan triggerfish, the
   biggest of its family (0.7 m, yellow-olive with a net of dark scales and black-edged fins),
   in the shallower reef some 30 m out to the south-west, and a clown triggerfish (black with
   big white spots and orange lips) further out to the north-west where it is deeper. They
   swim with the two fins on their back and belly, the body stiff, and tip head down to pick at
-  the floor; they keep a couple of meters from you.
+  the floor; they keep a couple of meters from you. Every few minutes one of them goes for a
+  sea urchin: it hangs in front of it, blows jets of water at its foot until the urchin tips
+  over, and bites into the bare underside; an empty shell is left. Keep still two or three
+  meters off and it goes on with its meal.
   A few Moorish idols live on the reef in twos and threes, each little group at a coral
   head of its own: white, black and yellow, the back fin drawn out into a long white
   streamer. They travel in a loose file from coral to coral, tip head down to pick at the
@@ -121,7 +137,9 @@ back on the last firm ground you stood on (or press R).
   is some 35 m out from the start beach, a little to the south; three live in the coral
   garden, two more to the north. The schools that come to you when you wade are blue
   tangs, convict surgeonfish (pale, with thin black bars), sergeants, parrotfish and
-  chromis.
+  chromis. How they take you depends on how you move: before somebody who swims fast a school
+  parts some four meters ahead and closes again behind; a slow swimmer is let much nearer; and
+  if you keep quite still for a while, the sergeants gather around you.
   Two great barracudas hang at the reef's edge, some 90 m straight out from the start beach
   where the floor falls away (about six meters of water: as far out as you can swim). Long
   silver fish, a meter and more, they hang almost still a couple of meters under the surface,
@@ -153,7 +171,9 @@ back on the last firm ground you stood on (or press R).
   to the Seychelles long ago and are everywhere there now). On the forest floor three
   Seychelles fodies hop about almost underfoot, and now and then, rarely, a Seychelles
   magpie-robin turns up: glossy black with a white shoulder, one of the rarest birds there
-  is. Come too near and a group flies a little way off; none of them at night or in rain.
+  is. Every minute or two a group flies up to rest on a branch, on top of a shrub or on a
+  boulder, the doves side by side, and comes down again. Come too near and they fly up into a
+  tree or a little way off; none of them at night or in rain.
   Each has its voice: the mynahs' loud chatter above all, the dove's soft rolling coo.
   Now and then a ripe coconut drops from a palm somewhere near you (never close) and lands
   with a thud. The nesting turtle breathes heavily as she works, and the sand she throws
@@ -170,6 +190,10 @@ back on the last firm ground you stood on (or press R).
   has its own walkers: the Seychelles giant millipede, glossy black, a hand long, its legs
   moving in waves; and, rarely, the big brown Seychelles snail. Look at the ground ahead of you,
   and at the trunks: at those hours some of the millipedes climb the palms and trees.
+  From dusk on there are also a few American cockroaches, which came with ships and are at home
+  here now: under the palms at the top of the beach, on the forest floor and low on the trunks.
+  They run, stop with their long feelers sweeping, and run again, and they are gone, always away
+  from you, before you are two steps near. At dusk you see them best.
 - **Diving**: while swimming, press Space: a duck dive, and you swim where you look, on one
   breath, down to four and a half meters or the sea floor: level with the garden eels, the
   octopus in its den, the grouper. You glide up and over the corals, not through them. After
@@ -212,7 +236,7 @@ back on the last firm ground you stood on (or press R).
   your wake and your wet footprints blue. It comes about one night in three, by the date (some
   glowing nights follow each other, and so do dark ones); B calls it for tonight, or sends it away.
 - **Time of day**: the island's day is yours: it follows your computer's clock, with sunrise
-  at about 6:20 in the east (behind the island) and sunset at about 18:20 in the west (over
+  between six and half past in the east (behind the island) and sunset some twelve hours later in the west (over
   the sea off the start beach), as near the equator all the year. The sun goes the way it
   really goes over the Seychelles (4.6 degrees south of the equator) on today's date: from
   November to January it passes south of overhead and sets to the left of straight out from
@@ -230,11 +254,13 @@ back on the last firm ground you stood on (or press R).
   on the sky opposite the sun, faint, often double: high at golden hour and sunset (when it
   is red and dim), low in the afternoon (best from the summit or the east coast), none at
   midday. While it rains the wind is about twice as strong and the trees show it. Under
-  overhanging granite it stays dry. In the
+  overhanging granite it stays dry, and the water that runs over the stone falls in drops from
+  its rim. In the
   grotto the same rain comes down through the gaps in the roof, thinly, and what runs off
   the rock drips from their rims and from the tips of the roots that hang through, for
-  some minutes after the shower too. Afterward the ground dries, the
-  trees drip and the frogs call. A shower never comes in the first twenty minutes and then
+  some minutes after the shower too. Afterward the ground dries and the frogs call, and for
+  some ten minutes big drops fall from the leaves, a small shower of them whenever a gust goes
+  through the trees. A shower never comes in the first twenty minutes and then
   only by chance, about once in a hundred minutes; N calls one, and pressed again while it
   rains lets it pass.
   While it rains the drops splash on the ground, and when the sun comes back the wet leaves
@@ -251,14 +277,19 @@ back on the last firm ground you stood on (or press R).
   moon does: a full moon rises behind the island as the sun sets, stands high at midnight
   (to the north of overhead when the sun is in the south, and the other way around)
   and goes down over the sea before dawn; a young crescent hangs over the sea after sunset,
-  lying on its back like a boat; at new moon the night belongs to the stars, which turn
-  with the hours. The moon's light follows its phase and its height. The tide follows the
+  lying on its back like a boat; at new moon the night belongs to the stars. It goes its own
+  road, up to five degrees off the sun's, now nearer and now further off. The moon's light follows its phase and its height. The tide follows the
   moon: spring tides at new and full moon, high water about 50 minutes later every day.
   M sets a phase by hand.
-- **Sky**: drifting clouds colored by the sun; at night a southern starfield, the Milky Way and a
-  moon path on the water. (The stars are a painted sky that turns as the real one does. Planned
-  for a later stage: real constellations, the stars by the season, and the finer points of the
-  sun's and the moon's year.)
+- **Sky**: drifting clouds colored by the sun; at night the real stars, all 5,000 that the naked
+  eye sees, where they stand over the Seychelles at that hour of today's date. So every
+  season has its evening sky: Orion lies on his side in the east in December, the Southern
+  Cross stands in the south from April to July with the Milky Way over it, Scorpius is high
+  in July and August, and the Big Dipper hangs upside down over the north in April and May.
+  The two Magellanic Clouds show low in the south around the turn of the year. Venus, Mars,
+  Jupiter, Saturn and now and then Mercury are where they are tonight, and shine steadily
+  where the stars twinkle. A bright moon drowns the Milky Way and the faint stars, and lays
+  a path on the water.
 - **Sound**: waves along the nearest shore in step with the visible swash, wind that moves the
   foliage, rustling palms, forest birds, night insects and frogs, the seabird colony, the
   tortoise munching, and footsteps on dry sand, wet sand and in water.

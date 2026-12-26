@@ -1,8 +1,6 @@
 extends Node3D
 ## Small life added in the eighth session (the node is created by island_life.gd, after the
 ## landscape has been built):
-##  * rock crabs on the boulders and the granite at the waterline (they sit in the splash zone
-##    and slip around to the far side of their rock when someone comes close),
 ##  * a few palm spiders in their golden orb webs between two trunks, above head height,
 ##  * termite nests on palm trunks, with their covered runways down to the ground,
 ##  * the day roost of the flying foxes: a tree they hang in, head down, until dusk,
@@ -57,162 +55,10 @@ func _process(delta: float) -> void:
 	_update_sounds(delta)
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	_frame += 1
 	if _frame == 20:
-		_place_rock_crabs()
 		_place_frogs()
-	if _frame > 20:
-		_update_rock_crabs(delta)
-
-
-# ================================================================== rock crabs
-## Rock crabs (Grapsus) live where granite meets the sea: dark, flat, quick. Each one sits on a
-## rock near the waterline; it sidles a few centimeters now and then, and when someone comes
-## within a few meters it runs over the rock to the side away from them.
-var rock_crabs: Array = []
-
-func _place_rock_crabs() -> void:
-	var crab_mesh: ArrayMesh = SmallModels.crab()
-	var shell_mat := ShaderMaterial.new()
-	shell_mat.shader = load("res://shaders/crab.gdshader")
-	shell_mat.set_shader_parameter("albedo", Color(0.15, 0.19, 0.15))
-	shell_mat.set_shader_parameter("roughness", 0.4)
-	# rocks at the waterline: [center, radius, how many crabs to try for]
-	var sites: Array = [[Vector3(8, 0, -70), 15.0, 7], [Vector3(-184, 0, -15), 17.0, 9], [Vector3(-181, 0, 9), 8.0, 3], [Vector3(-181, 0, -40), 8.0, 3]]
-	for b in _ls.boulder_spots:
-		var c: Vector3 = b[0]
-		var g: float = _ls.ground(c.x, c.z)
-		if float(b[1]) >= 1.4 and g > -1.3 and g < 1.3:
-			sites.append([c, float(b[1]) * 0.6, 2 if float(b[1]) > 3.0 else 1])
-	for s in sites:
-		var c: Vector3 = s[0]
-		var made := 0
-		for k in 30:
-			if made >= int(s[2]) or rock_crabs.size() >= 60:
-				break
-			var a := _rng.randf() * TAU
-			var r := sqrt(_rng.randf()) * float(s[1])
-			var p := Vector3(c.x + cos(a) * r, 0, c.z + sin(a) * r)
-			var hit := _ray(Vector3(p.x, 9.0, p.z), Vector3(p.x, -1.0, p.z))
-			if hit.is_empty():
-				continue
-			var hp: Vector3 = hit["position"]
-			var n: Vector3 = hit["normal"]
-			var on_rock: bool = hp.y - float(_ls.ground(p.x, p.z)) > 0.25 or _ls.rocky(Vector2(p.x, p.z), 0.3)
-			# (above high water: the tide comes up to +0.3 m)
-			if not on_rock or hp.y < 0.42 or hp.y > 2.4 or n.y < 0.25:
-				continue
-			var near := false
-			for o in rock_crabs:
-				if (o["pos"] as Vector3).distance_to(hp) < 0.7:
-					near = true
-			if near:
-				continue
-			var root := Node3D.new()
-			add_child(root)
-			var size := _rng.randf_range(0.28, 0.4)
-			var shell := MeshInstance3D.new()
-			shell.mesh = crab_mesh
-			shell.material_override = shell_mat
-			shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			shell.extra_cull_margin = 0.1
-			root.add_child(shell)
-			var yaw := _rng.randf() * TAU
-			rock_crabs.append({"node": root, "shell": shell, "size": size, "pos": hp, "n": n, "side": Vector3(cos(yaw), 0, sin(yaw)),
-				"state": "sit", "timer": _rng.randf_range(1.0, 8.0), "v": 0.0, "gait": _rng.randf() * TAU, "dir": Vector3.ZERO})
-			_pose_crab(rock_crabs[rock_crabs.size() - 1])
-			made += 1
-
-
-func _pose_crab(d: Dictionary) -> void:
-	var n: Vector3 = d["n"]
-	var x: Vector3 = d["side"]
-	x = (x - n * x.dot(n)).normalized()
-	if x.length() < 0.5:
-		x = n.cross(Vector3.FORWARD).normalized()
-	d["side"] = x
-	var z := x.cross(n).normalized()
-	(d["node"] as Node3D).global_transform = Transform3D(Basis(x, n, z).scaled(Vector3.ONE * float(d["size"])), d["pos"])
-
-
-func _update_rock_crabs(delta: float) -> void:
-	if _player == null:
-		return
-	var pp := _player.global_position + Vector3(0, 0.9, 0)
-	for d: Dictionary in rock_crabs:
-		var pos: Vector3 = d["pos"]
-		var dist := pos.distance_to(pp)
-		if dist > 45.0:
-			continue
-		d["timer"] -= delta
-		var want := 0.0
-		match d["state"]:
-			"sit":
-				if dist < 4.2:
-					d["state"] = "bolt"
-					d["timer"] = _rng.randf_range(1.0, 2.2)
-					var away := (pos - pp)
-					away.y -= 0.6          # ... and down toward the water
-					d["dir"] = away.normalized().rotated(Vector3.UP, _rng.randf_range(-0.5, 0.5))
-				elif d["timer"] <= 0.0:
-					d["state"] = "sidle"
-					d["timer"] = _rng.randf_range(0.3, 1.2)
-					var a := _rng.randf() * TAU
-					d["dir"] = Vector3(cos(a), 0, sin(a))
-			"sidle":
-				want = 0.16
-				if dist < 4.2:
-					d["state"] = "sit"
-					d["timer"] = 0.0
-				elif d["timer"] <= 0.0:
-					d["state"] = "sit"
-					d["timer"] = _rng.randf_range(2.0, 11.0)
-			"bolt":
-				want = 1.3
-				if d["timer"] <= 0.0:
-					d["state"] = "wait"
-					d["timer"] = _rng.randf_range(5.0, 10.0)
-			"wait":
-				if d["timer"] <= 0.0 and dist > 5.5:
-					d["state"] = "sit"
-					d["timer"] = _rng.randf_range(1.0, 6.0)
-				elif dist < 1.6:
-					d["state"] = "bolt"
-					d["timer"] = 1.2
-					d["dir"] = (pos - pp).normalized()
-		d["v"] = move_toward(d["v"], want, delta * 8.0)
-		var v: float = d["v"]
-		var n: Vector3 = d["n"]
-		if v > 0.005:
-			var dir: Vector3 = d["dir"]
-			var tang := dir - n * dir.dot(n)
-			if tang.length() < 0.05:
-				tang = n.cross(Vector3.RIGHT)
-			tang = tang.normalized()
-			var np := pos + tang * v * delta
-			var hit := _ray(np + n * 0.25, np - n * 0.35)
-			if hit.is_empty():
-				hit = _ray(np + n * 0.25, np + n * 0.25 - Vector3.UP * 0.9)
-			if hit.is_empty() or (hit["position"] as Vector3).y < float(_ls.sea) + 0.04:
-				# the water, or the end of the rock: stop here
-				d["v"] = 0.0
-				if d["state"] == "bolt":
-					d["dir"] = dir.rotated(Vector3.UP, 1.2 * (1.0 if _rng.randf() < 0.5 else -1.0))
-			else:
-				d["pos"] = hit["position"]
-				d["n"] = n.lerp(hit["normal"], 0.35).normalized()
-				# crabs run sideways: one side leads
-				var side: Vector3 = d["side"]
-				d["side"] = side.lerp(tang if side.dot(tang) >= 0.0 else -tang, 1.0 - exp(-10.0 * delta)).normalized()
-				d["gait"] = fmod(float(d["gait"]) + v * 44.9 / float(d["size"]) * delta * (1.0 if side.dot(tang) >= 0.0 else -1.0), TAU)
-			_pose_crab(d)
-		var shell: MeshInstance3D = d["shell"]
-		if shell:
-			shell.set_instance_shader_parameter("gait", d["gait"])
-			shell.set_instance_shader_parameter("stride", clampf(v / (0.3 * float(d["size"])), 0.0, 1.0))
-			shell.set_instance_shader_parameter("tuck", 0.25 if d["state"] == "wait" else 0.0)
-			shell.set_instance_shader_parameter("lift", -0.02 if d["state"] == "wait" else 0.0)
 
 
 # ================================================================== palm spiders
